@@ -1,10 +1,11 @@
 package demo.keycloak.ch06;
 
 import java.time.OffsetDateTime;
-import java.util.Set;
 import java.util.Map;
+import java.util.Set;
 
 import demo.keycloak.ch06.Directory.Profile;
+import demo.keycloak.ch06.Permissions.Scope;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
@@ -14,6 +15,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
 @Controller
@@ -37,26 +39,41 @@ class LifecycleController {
     @GetMapping("/admin")
     String dashboard(Authentication authentication, Model model) {
         requireAdmin(authentication);
-        model.addAttribute("accounts", jdbc.sql("""
+        var accounts = jdbc.sql("""
                 select id, keycloak_user_id, username, real_name, email, phone, status, administrator
                 from sys_user order by id
-                """).query(Profile.class).list());
+                """).query(Profile.class).list();
+        model.addAttribute("accounts", accounts);
+        model.addAttribute("targets", accounts.stream()
+                .filter(account -> !account.administrator() && !account.status().equals("RETIRED")).toList());
+        model.addAttribute("tenants", jdbc.sql("select id, tenant_name as name from sys_tenant order by id")
+                .query(TenantOption.class).list());
+        model.addAttribute("organizations", jdbc.sql("""
+                select tenant_id, id, org_name as name from sys_org order by tenant_id, id
+                """).query(OrganizationOption.class).list());
         model.addAttribute("memberships", jdbc.sql("""
-                select u.username, t.tenant_name, t.id as tenant_id, o.org_name, o.id as org_id
+                select u.keycloak_user_id as subject, u.username, t.tenant_name, t.id as tenant_id,
+                       string_agg(o.org_name, '、' order by o.id) as organizations
                 from sys_user_tenant m join sys_user u on u.id = m.user_id join sys_tenant t on t.id = m.tenant_id
                 left join sys_user_org a on a.user_id = m.user_id and a.tenant_id = m.tenant_id
                 left join sys_org o on o.tenant_id = a.tenant_id and o.id = a.org_id
-                order by u.id, t.id, o.id
-                """).query(Membership.class).list());
-        model.addAttribute("organizations", jdbc.sql("""
-                select '' as username, t.id as tenant_id, t.tenant_name, o.id as org_id, o.org_name
-                from sys_tenant t join sys_org o on o.tenant_id = t.id order by t.id, o.id
+                group by u.id, t.id order by u.id, t.id
                 """).query(Membership.class).list());
         model.addAttribute("grants", jdbc.sql("""
-                select u.username, g.tenant_id, g.app_code, g.role_code from sys_user_role g
-                join sys_user u on u.keycloak_user_id = g.subject order by u.id, g.tenant_id, g.app_code, g.role_code
+                select g.subject, u.username, g.tenant_id, t.tenant_name, g.app_code, g.role_code, r.name as role_name,
+                       reading.data_scope as read_scope, approval.data_scope as approve_scope
+                from sys_user_role g
+                join sys_user u on u.keycloak_user_id = g.subject
+                join sys_tenant t on t.id = g.tenant_id
+                join sys_role r on r.app_code = g.app_code and r.code = g.role_code
+                left join sys_role_permission reading on reading.app_code = r.app_code
+                    and reading.role_code = r.code and reading.permission_code = 'records:read'
+                left join sys_role_permission approval on approval.app_code = r.app_code
+                    and approval.role_code = r.code and approval.permission_code = 'records:approve'
+                order by u.id, g.tenant_id, g.app_code, g.role_code
                 """).query(Grant.class).list());
-        model.addAttribute("roles", permissions.catalog("app-a"));
+        model.addAttribute("rolesByApp", Map.of("app-a", permissions.catalog("app-a"),
+                "app-b", permissions.catalog("app-b")));
         model.addAttribute("events", jdbc.sql("""
                 select actor_subject, target_subject, action, detail, created_at
                 from audit_event order by id desc limit 50
@@ -155,7 +172,8 @@ class LifecycleController {
 
     @PostMapping("/admin/membership")
     synchronized String membership(Authentication authentication, @RequestParam String target, @RequestParam long tenant,
-                                   @RequestParam(defaultValue = "0") long organization, @RequestParam boolean grant) {
+                                   @RequestParam(defaultValue = "0") long organization, @RequestParam boolean grant,
+                                   RedirectAttributes redirect) {
         String actor = requireAdmin(authentication);
         Profile profile = managed(target, false);
         boolean exists = jdbc.sql("""
@@ -182,12 +200,15 @@ class LifecycleController {
             }
             audit(actor, target, grant ? "ADD_MEMBERSHIP" : "REMOVE_MEMBERSHIP", tenant + "/" + organization);
         });
-        return "redirect:/admin";
+        redirect.addFlashAttribute("selectedUser", target);
+        redirect.addFlashAttribute("selectedTenant", tenant);
+        return "redirect:/admin#membership";
     }
 
     @PostMapping("/admin/authorization")
     synchronized String authorization(Authentication authentication, @RequestParam String target, @RequestParam long tenant,
-                                      @RequestParam String app, @RequestParam String role, @RequestParam boolean grant) {
+                                      @RequestParam String app, @RequestParam String role, @RequestParam boolean grant,
+                                      RedirectAttributes redirect) {
         String actor = requireAdmin(authentication);
         Profile profile = managed(target, false);
         if ((!app.equals("app-a") && !app.equals("app-b")) || !jdbc.sql("""
@@ -195,11 +216,22 @@ class LifecycleController {
                 """).param("user", profile.id()).param("tenant", tenant).query(Boolean.class).single()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "用户须属于该租户，应用须为 App A 或 App B");
         }
-        transaction.executeWithoutResult(status -> {
-            permissions.change(target, tenant, app, role, grant);
-            audit(actor, target, grant ? "GRANT_ROLE" : "REVOKE_ROLE", tenant + "/" + app + "/" + role);
+        boolean changed = transaction.execute(status -> {
+            boolean updated = permissions.change(target, tenant, app, role, grant);
+            if (updated) {
+                audit(actor, target, grant ? "GRANT_ROLE" : "REVOKE_ROLE", tenant + "/" + app + "/" + role);
+            }
+            return updated;
         });
-        return "redirect:/admin";
+        redirect.addFlashAttribute("selectedUser", target);
+        redirect.addFlashAttribute("selectedTenant", tenant);
+        redirect.addFlashAttribute("selectedApp", app);
+        String result = grant ? "已授予角色" : "已撤销角色";
+        if (!changed) {
+            result = grant ? "该用户已拥有此角色" : "该角色已撤销";
+        }
+        redirect.addFlashAttribute("grantResult", result);
+        return "redirect:/admin#authorization";
     }
 
     private String requireAdmin(Authentication authentication) {
@@ -240,9 +272,14 @@ class LifecycleController {
                 .param("actor", actor).param("target", target).param("action", action).param("detail", detail).update();
     }
 
-    record Membership(String username, String tenantName, long tenantId, String orgName, Long orgId) {}
+    record TenantOption(long id, String name) {}
 
-    record Grant(String username, long tenantId, String appCode, String roleCode) {}
+    record OrganizationOption(long tenantId, long id, String name) {}
+
+    record Membership(String subject, String username, String tenantName, long tenantId, String organizations) {}
+
+    record Grant(String subject, String username, long tenantId, String tenantName, String appCode,
+                 String roleCode, String roleName, Scope readScope, Scope approveScope) {}
 
     record Event(String actorSubject, String targetSubject, String action, String detail, OffsetDateTime createdAt) {}
 }

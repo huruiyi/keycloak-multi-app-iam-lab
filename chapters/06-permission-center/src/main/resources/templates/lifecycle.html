@@ -4,6 +4,11 @@
 <body>
 <p><a th:href="@{/}">返回权限中心</a></p>
 <h1>用户与统一授权</h1>
+<nav>
+    <a href="#membership">租户与组织成员</a>
+    <a href="#authorization">跨应用角色授权</a>
+    <a href="#audit">审计记录</a>
+</nav>
 <section>
     <h2>创建用户</h2>
     <form class="row" method="post" th:action="@{/admin/create}">
@@ -48,42 +53,104 @@
         </form>
     </article>
 </section>
-<section>
+<section id="membership">
     <h2>租户与组织成员</h2>
-    <p th:each="org : ${organizations}" th:text="|${org.tenantName}（${org.tenantId}） / ${org.orgName}（${org.orgId}）|"></p>
-    <ul><li th:each="item : ${memberships}" th:text="|${item.username} · ${item.tenantName} · ${item.orgName ?: '租户成员'}|"></li></ul>
-    <form class="row" method="post" th:action="@{/admin/membership}">
+    <p th:if="${#lists.isEmpty(targets)}">请先创建一个可管理的用户。</p>
+    <form th:unless="${#lists.isEmpty(targets)}" class="row" method="post" th:action="@{/admin/membership}">
         <label>用户
-            <select name="target">
-                <option th:each="account : ${accounts}" th:unless="${account.administrator or account.status == 'RETIRED'}"
+            <select name="target" required>
+                <option th:each="account : ${targets}" th:selected="${account.keycloakUserId == selectedUser}"
                         th:value="${account.keycloakUserId}" th:text="${account.username}"></option>
             </select>
         </label>
-        <label>租户 ID <input type="number" name="tenant" min="1" required></label>
-        <label>组织 ID <input type="number" name="organization" min="0" value="0"></label>
+        <label>租户
+            <select name="tenant" required>
+                <option th:each="tenant : ${tenants}" th:selected="${tenant.id == selectedTenant}"
+                        th:value="${tenant.id}" th:text="${tenant.name}"></option>
+            </select>
+        </label>
+        <label>组织
+            <select name="organization" required>
+                <option value="" disabled selected>请选择操作范围</option>
+                <option value="0">整个租户</option>
+                <option th:each="org : ${organizations}" th:attr="data-parent=${org.tenantId}"
+                        th:value="${org.id}" th:text="${org.name}"></option>
+            </select>
+        </label>
         <button type="submit" name="grant" value="true">加入</button>
         <button type="submit" name="grant" value="false">移除</button>
     </form>
-    <p>组织 ID 填 0 时操作租户成员关系。</p>
+    <p>加入组织时会自动加入该租户。选择「整个租户」并移除，会同时撤销该用户在本租户的所有组织关系和应用角色。</p>
+    <table th:unless="${#lists.isEmpty(memberships)}">
+        <thead><tr><th>用户</th><th>已加入的租户</th><th>所属组织</th></tr></thead>
+        <tbody>
+        <tr th:each="item : ${memberships}">
+            <td th:text="${item.username}"></td>
+            <td th:text="${item.tenantName}"></td>
+            <td th:text="${item.organizations ?: '未加入组织'}"></td>
+        </tr>
+        </tbody>
+    </table>
 </section>
-<section>
+<section id="authorization">
     <h2>跨应用角色授权</h2>
-    <ul><li th:each="grant : ${grants}" th:text="|${grant.username} · 租户 ${grant.tenantId} · ${grant.appCode} · ${grant.roleCode}|"></li></ul>
-    <form class="row" method="post" th:action="@{/admin/authorization}">
+    <p role="status" th:if="${grantResult}" th:text="${grantResult}"></p>
+    <p th:if="${#lists.isEmpty(targets)}">请先创建用户并分配租户。</p>
+    <form th:unless="${#lists.isEmpty(targets)}" class="row" method="post" th:action="@{/admin/authorization}">
         <label>用户
-            <select name="target">
-                <option th:each="account : ${accounts}" th:unless="${account.administrator or account.status == 'RETIRED'}"
+            <select name="target" required>
+                <option th:each="account : ${targets}" th:selected="${account.keycloakUserId == selectedUser}"
                         th:value="${account.keycloakUserId}" th:text="${account.username}"></option>
             </select>
         </label>
-        <label>租户 ID <input type="number" name="tenant" min="1" required></label>
-        <label>应用 <select name="app"><option value="app-a">App A</option><option value="app-b">App B</option></select></label>
-        <label>角色 <select name="role"><option th:each="role : ${roles}" th:value="${role.code}" th:text="${role.code}"></option></select></label>
-        <button type="submit" name="grant" value="true">授予</button>
-        <button type="submit" name="grant" value="false">撤销</button>
+        <label>租户
+            <select name="tenant" required th:attr="data-selected=${selectedTenant}">
+                <option th:each="item : ${memberships}" th:attr="data-parent=${item.subject}"
+                        th:value="${item.tenantId}" th:text="${item.tenantName}"></option>
+            </select>
+        </label>
+        <label>应用
+            <select name="app" required>
+                <option value="app-a">App A 采购系统</option>
+                <option value="app-b" th:selected="${selectedApp == 'app-b'}">App B 供应商系统</option>
+            </select>
+        </label>
+        <label>角色
+            <select name="role" required>
+                <option value="" disabled selected>请选择角色</option>
+                <th:block th:each="entry : ${rolesByApp}">
+                    <option th:each="role : ${entry.value}" th:attr="data-parent=${entry.key}"
+                            th:value="${role.code}" th:text="${role.name}"></option>
+                </th:block>
+            </select>
+        </label>
+        <button type="submit" name="grant" value="true" disabled>授予</button>
     </form>
+    <p th:if="${#lists.isEmpty(grants)}">尚未分配应用角色。</p>
+    <table th:unless="${#lists.isEmpty(grants)}">
+        <thead><tr><th>用户</th><th>租户</th><th>应用</th><th>角色</th><th>查看范围</th><th>审核范围</th><th>操作</th></tr></thead>
+        <tbody>
+        <tr th:each="grant : ${grants}">
+            <td th:text="${grant.username}"></td>
+            <td th:text="${grant.tenantName}"></td>
+            <td th:text="${grant.appCode == 'app-a' ? 'App A' : 'App B'}"></td>
+            <td th:text="${grant.roleName}"></td>
+            <td th:text="${grant.readScope?.label ?: '无权限'}"></td>
+            <td th:text="${grant.approveScope?.label ?: '无权限'}"></td>
+            <td>
+                <form method="post" th:action="@{/admin/authorization}">
+                    <input type="hidden" name="target" th:value="${grant.subject}">
+                    <input type="hidden" name="tenant" th:value="${grant.tenantId}">
+                    <input type="hidden" name="app" th:value="${grant.appCode}">
+                    <input type="hidden" name="role" th:value="${grant.roleCode}">
+                    <button type="submit" name="grant" value="false">撤销</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
 </section>
-<section>
+<section id="audit">
     <h2>最近 50 条审计记录</h2>
     <table>
         <thead><tr><th>时间</th><th>操作者 sub</th><th>目标 sub</th><th>操作</th><th>详情</th></tr></thead>
@@ -93,5 +160,6 @@
         </tr></tbody>
     </table>
 </section>
+<script th:src="@{/authorization.js}"></script>
 </body>
 </html>
