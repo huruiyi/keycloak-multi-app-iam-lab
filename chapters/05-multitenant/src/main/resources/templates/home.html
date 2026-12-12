@@ -30,6 +30,7 @@
     <div>
         <section class="card panel filters">
             <h2>租户与组织</h2>
+            <p class="context-notice" role="status" th:if="${contextNotice}" th:text="${contextNotice}"></p>
             <p th:if="${#lists.isEmpty(view.directory.tenants)}">当前账号没有可用租户。</p>
             <form class="row" method="post" th:action="@{/tenant}" th:unless="${#lists.isEmpty(view.directory.tenants)}">
                 <label>当前租户
@@ -42,6 +43,7 @@
                 <button type="submit" class="primary">切换租户</button>
             </form>
             <form class="row" method="post" th:action="@{/organization}" th:if="${view.activeTenant != null}">
+                <input type="hidden" name="tenantId" th:value="${view.activeTenant.id}">
                 <label>组织筛选
                     <select name="orgId">
                         <option value="0">全部已授权数据</option>
@@ -83,6 +85,8 @@
                     <td>
                         <form method="post" th:action="@{/records/{id}/approve(id=${record.id})}"
                               th:if="${record.status == 'OPEN' and view.access.permissions.containsKey('records:approve')}">
+                            <input type="hidden" name="tenantId" th:value="${view.activeTenant.id}">
+                            <input type="hidden" name="orgId" th:value="${view.orgId}">
                             <button class="primary" type="submit">通过审核</button>
                         </form>
                     </td>

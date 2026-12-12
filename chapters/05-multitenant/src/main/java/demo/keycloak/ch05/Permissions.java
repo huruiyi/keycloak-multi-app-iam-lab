@@ -1,5 +1,6 @@
 package demo.keycloak.ch05;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -50,18 +51,19 @@ class Permissions {
         return new Access(List.copyOf(roles), Map.copyOf(permissions), List.copyOf(menus));
     }
 
-    Map<String, String> assignedRoles(String app, long tenantId) {
+    Map<String, List<Role>> assignedRoles(String app, long tenantId) {
         return jdbc.sql("""
-                select g.subject, string_agg(r.name, '、' order by r.code) as role_names
+                select g.subject, r.code, r.name
                 from sys_user_role g join sys_role r on r.app_code = g.app_code and r.code = g.role_code
                 where g.tenant_id = :tenant and g.app_code = :app
-                group by g.subject
+                order by g.subject, r.code
                 """).param("app", app).param("tenant", tenantId).query(rs -> {
-                    Map<String, String> names = new LinkedHashMap<>();
+                    Map<String, List<Role>> roles = new LinkedHashMap<>();
                     while (rs.next()) {
-                        names.put(rs.getString("subject"), rs.getString("role_names"));
+                        roles.computeIfAbsent(rs.getString("subject"), key -> new ArrayList<>())
+                                .add(new Role(rs.getString("code"), rs.getString("name")));
                     }
-                    return names;
+                    return roles;
                 });
     }
 
@@ -70,7 +72,7 @@ class Permissions {
                 .param("app", app).query(Role.class).list();
     }
 
-    void change(String subject, long tenantId, String app, String role, boolean grant) {
+    boolean change(String subject, long tenantId, String app, String role, boolean grant) {
         if (catalog(app).stream().noneMatch(entry -> entry.code().equals(role))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "所选应用没有该角色");
         }
@@ -81,8 +83,8 @@ class Permissions {
                 delete from sys_user_role where subject = :subject and tenant_id = :tenant
                     and app_code = :app and role_code = :role
                 """;
-        jdbc.sql(sql).param("subject", subject).param("tenant", tenantId).param("app", app)
-                .param("role", role).update();
+        return jdbc.sql(sql).param("subject", subject).param("tenant", tenantId).param("app", app)
+                .param("role", role).update() > 0;
     }
 
     enum Scope { OWN, ORGANIZATION, TENANT }

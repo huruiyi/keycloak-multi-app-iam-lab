@@ -9,29 +9,45 @@
         <p th:if="${tenant != null}" th:text="${tenant.name}"></p>
         <p th:if="${#lists.isEmpty(accounts)}">当前租户没有其他可授权的成员。请返回首页，切换到有其他成员且你有角色管理权限的租户。</p>
         <form th:unless="${#lists.isEmpty(accounts)}" class="row" method="post" th:action="@{/admin/roles}">
+            <input type="hidden" name="tenantId" th:value="${tenant.id}">
             <label>用户
                 <select name="target" required>
+                    <option value="" selected disabled>请选择用户</option>
                     <option th:each="account : ${accounts}" th:value="${account.subject}" th:text="${account.username}"></option>
                 </select>
             </label>
             <label>角色
-                <select name="role">
+                <select name="role" required>
+                    <option value="" selected disabled>请选择角色</option>
                     <option th:each="role : ${roles}" th:value="${role.code}" th:text="${role.name}"></option>
                 </select>
             </label>
             <button type="submit" name="grant" value="true" class="primary">授予</button>
-            <button type="submit" name="grant" value="false">撤销</button>
         </form>
+        <p class="role-notice" role="status" th:if="${roleNotice}" th:text="${roleNotice}"></p>
         <table th:unless="${#lists.isEmpty(accounts)}">
             <thead><tr><th>用户</th><th>当前角色</th></tr></thead>
             <tbody>
-            <tr th:each="account : ${accounts}">
+            <tr th:each="account : ${accounts}" th:classappend="${updatedUser == account.subject} ? 'updated'">
                 <td th:text="${account.username}"></td>
-                <td th:text="${assignedRoles[account.subject] ?: '未分配角色'}"></td>
+                <td th:with="assigned=${assignedRoles[account.subject]}">
+                    <span th:if="${#lists.isEmpty(assigned)}">未分配角色</span>
+                    <div class="actions" th:unless="${#lists.isEmpty(assigned)}">
+                        <form class="assigned-role" th:each="role : ${assigned}" method="post" th:action="@{/admin/roles}">
+                            <input type="hidden" name="tenantId" th:value="${tenant.id}">
+                            <input type="hidden" name="target" th:value="${account.subject}">
+                            <input type="hidden" name="role" th:value="${role.code}">
+                            <span th:text="${role.name}"></span>
+                            <button type="submit" name="grant" value="false"
+                                    th:aria-label="|撤销 ${account.username} 的${role.name}|">撤销</button>
+                        </form>
+                    </div>
+                </td>
             </tr>
             </tbody>
         </table>
     </section>
 </main>
+<script th:src="@{/roles.js}"></script>
 </body>
 </html>
