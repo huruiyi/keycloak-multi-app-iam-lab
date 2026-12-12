@@ -17,13 +17,28 @@
     <header id="top">
         <div id="crumb"></div>
         <div id="selectors"></div>
-        <form method="post" th:action="@{/logout}" id="account">
+        <div id="account">
             <span class="avatar" th:text="${#strings.toUpperCase(#strings.substring(user,0,1))}"></span>
-            <span th:text="${user}"></span><button title="退出当前应用" aria-label="退出当前应用" id="logout">退出</button>
-        </form>
+            <span th:text="${user}"></span>
+            <button type="button" title="退出登录" aria-label="退出登录" aria-haspopup="dialog" id="logout">退出</button>
+        </div>
     </header>
     <main id="main"><p class="loading">正在读取权限…</p></main>
 </section>
+<dialog id="logout-options" aria-labelledby="logout-title">
+    <form method="post" th:action="@{/logout}">
+        <div class="dialog-head"><h2 id="logout-title">退出登录</h2></div>
+        <div class="dialog-content">
+            <p><strong>退出全部应用</strong>结束本浏览器中 ERP、OA 和统一权限中心的登录。</p>
+            <p><strong>仅退出当前应用</strong>保留单点登录，再次打开可免密进入。</p>
+        </div>
+        <div class="dialog-foot">
+            <button type="button" id="cancel-logout" autofocus>取消</button>
+            <button type="submit" name="scope" value="local">仅退出当前应用</button>
+            <button type="submit" class="primary" name="scope" value="all">退出全部应用</button>
+        </div>
+    </form>
+</dialog>
 <dialog id="dialog"></dialog>
 <output id="toast" role="status"></output>
 <script src="/ui.js"></script>

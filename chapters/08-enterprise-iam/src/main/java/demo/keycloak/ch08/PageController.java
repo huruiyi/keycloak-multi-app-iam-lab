@@ -8,6 +8,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @Controller
 class PageController {
@@ -24,9 +25,22 @@ class PageController {
     }
 
     @GetMapping("/signed-out")
-    String signedOut(Model model) {
+    String signedOut(Authentication auth, Model model) {
+        if (auth != null) return "redirect:/";
         model.addAttribute("title", settings.title());
-        model.addAttribute("logoutUrl", settings.issuer() + "/protocol/openid-connect/logout");
+        model.addAttribute("all", false);
+        // 本地会话已结束，此时由 Keycloak 确认是否退出整个单点登录会话。
+        model.addAttribute("logoutUrl", UriComponentsBuilder.fromUriString(settings.logoutEndpoint())
+                .queryParam("client_id", settings.appCode())
+                .queryParam("post_logout_redirect_uri", settings.signedOutUrl())
+                .build().encode().toUriString());
+        return "signed-out";
+    }
+
+    @GetMapping("/signed-out/all")
+    String signedOutAll(Authentication auth, Model model) {
+        if (auth != null) return "redirect:/";
+        model.addAttribute("all", true);
         return "signed-out";
     }
 }

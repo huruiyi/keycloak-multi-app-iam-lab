@@ -21,6 +21,7 @@
         "http://localhost:18801/login/oauth2/code/keycloak"
       ],
       "attributes": {
+        "post.logout.redirect.uris": "http://localhost:18801/signed-out/all",
         "backchannel.logout.url": "http://erp:8080/logout/connect/back-channel/keycloak",
         "backchannel.logout.session.required": "true"
       },
@@ -50,6 +51,7 @@
         "http://localhost:18802/login/oauth2/code/keycloak"
       ],
       "attributes": {
+        "post.logout.redirect.uris": "http://localhost:18802/signed-out/all",
         "backchannel.logout.url": "http://oa:8080/logout/connect/back-channel/keycloak",
         "backchannel.logout.session.required": "true"
       },
@@ -79,6 +81,7 @@
         "http://localhost:18803/login/oauth2/code/keycloak"
       ],
       "attributes": {
+        "post.logout.redirect.uris": "http://localhost:18803/signed-out/all",
         "backchannel.logout.url": "http://center:8080/logout/connect/back-channel/keycloak",
         "backchannel.logout.session.required": "true"
       }

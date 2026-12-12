@@ -168,11 +168,10 @@ body.middle {min-width:0}
 .signed-out {width:480px; margin:0; padding:38px}
 .signed-out h1 {margin:20px 0 8px}
 .signed-out p {margin:0}
-.signed-out nav {display:flex; gap:12px; margin:24px 0}
+.signed-out nav {display:flex; gap:12px; margin-top:24px}
 .signed-out .btn {min-height:40px; padding-inline:20px}
-.signed-out details {border-top:1px solid var(--line); padding-top:16px; font-size:13px}
-.signed-out summary {cursor:pointer; color:var(--blue)}
-.signed-out details p {margin-top:8px}
+#logout-options strong {color:var(--ink);margin-right:4px}
+#logout-options p {margin:10px 0}
 #rail .search {background:#ffffff10;border-color:#ffffff21;margin-bottom:16px;color:#acbcd3}
 #rail input {color:white}
 #rail summary .ic:last-child {margin-left:auto;width:14px}

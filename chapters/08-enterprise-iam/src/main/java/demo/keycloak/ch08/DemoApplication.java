@@ -16,6 +16,14 @@ public class DemoApplication {
     record Settings(String appCode, String sessionCookie, String title, String publicUrl, String issuer,
                     String keycloakUrl, String realm, String clientSecret,
                     String centerUrl) {
+        String logoutEndpoint() {
+            return issuer + "/protocol/openid-connect/logout";
+        }
+
+        String signedOutUrl() {
+            return publicUrl + "/signed-out/all";
+        }
+
         String oidcEndpoint(String endpoint) {
             return keycloakUrl + "/realms/" + realm + "/protocol/openid-connect/" + endpoint;
         }

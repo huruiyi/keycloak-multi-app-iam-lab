@@ -34,6 +34,8 @@ const fieldModes = {HIDDEN:'隐藏金额',VIEW:'金额只读',EDIT:'金额可编
 const scopeName = v=>scopes[v?.split(':')[0]]??'未授权'
 const actionNames = {read:'查看',create:'新增',update:'编辑',delete:'删除',approve:'审核',reject:'驳回',import:'导入',export:'导出'}
 $('#logout').innerHTML=icon('logout')
+$('#logout').onclick=()=>$('#logout-options').showModal()
+$('#cancel-logout').onclick=()=>$('#logout-options').close()
 $('#links').innerHTML='<small>应用入口</small>'+[['erp','ERP 业务平台',18801],['oa','OA 协同办公',18802],['center','统一权限中心',18803]]
     .filter(a=>a[0]!==app).map(([,name,port])=>`<a href="http://localhost:${port}/" target="_blank" rel="noopener">${name}${icon('link')}</a>`).join('')
 let timer
@@ -64,7 +66,7 @@ function issue(err){
 function showFailure(err){
     workspace.innerHTML=`<article class="message"><img src="/mark.svg" width="42" alt=""><h2>暂时无法打开</h2>
         <p>${e(err.message)}</p><button onclick="location.reload()">重新加载</button>
-        <button class="primary" onclick="document.getElementById('account').requestSubmit()">退出当前应用</button></article>`
+        <button class="primary" onclick="document.getElementById('logout').click()">退出登录</button></article>`
 }
 function modal(title,content,submit,ok='确认',wide=false){
     dialog.className=wide?'wide':''

@@ -2,24 +2,26 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="utf-8">
-    <title th:text="|已退出 ${title}|"></title>
+    <title>退出登录</title>
     <link rel="icon" href="/mark.svg">
     <link rel="stylesheet" href="/app.css">
 </head>
 <body class="middle">
 <main class="message signed-out">
     <img src="/mark.svg" width="44" height="44" alt="">
-    <h1 th:text="|已退出 ${title}|"></h1>
-    <p>再次进入需要重新登录。其他应用仍保持登录。</p>
-    <nav>
-        <a class="btn primary" href="/oauth2/authorization/keycloak?switchAccount=true">重新登录</a>
-        <a class="btn" th:href="${logoutUrl}">退出全部应用</a>
-    </nav>
-    <details>
-        <summary>如何切换账号？</summary>
-        <p>选择「重新登录」，在登录页点击用户名右侧的圆箭头，再输入其他账号。</p>
-        <p>如需退出本浏览器中的 ERP、OA 和权限中心，请选择「退出全部应用」并确认。</p>
-    </details>
+    <th:block th:if="${all}">
+        <h1>已退出全部应用</h1>
+        <p>本浏览器中的 ERP、OA 和统一权限中心已退出。重新登录任一应用后，其他应用可免密进入。</p>
+        <nav><a class="btn primary" href="/">重新登录</a></nav>
+    </th:block>
+    <th:block th:unless="${all}">
+        <h1 th:text="${param.expired != null} ? '当前应用的登录已失效' : |已退出 ${title}|"></h1>
+        <p>如果单点登录仍有效，再次进入将自动登录。要切换账号或离开共用电脑，请退出全部应用。</p>
+        <nav>
+            <a class="btn" href="/">使用单点登录</a>
+            <a class="btn primary" th:href="${logoutUrl}">退出全部应用</a>
+        </nav>
+    </th:block>
 </main>
 </body>
 </html>
