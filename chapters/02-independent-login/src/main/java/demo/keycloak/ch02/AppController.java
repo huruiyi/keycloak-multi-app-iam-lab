@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 class AppController {
@@ -53,10 +54,22 @@ class AppController {
         return records(view(authentication));
     }
 
+    @PostMapping("/records/demo")
+    String createDemo(Authentication authentication, RedirectAttributes redirect) {
+        View view = view(authentication);
+        view.access().require(Permissions.READ);
+        view.access().require(Permissions.APPROVE);
+        String title = "app-b".equals(settings.appCode()) ? "供应商申请 · 演示" : "采购单 · 演示";
+        long id = business.createDemo(view.subject(), title);
+        redirect.addFlashAttribute("recordNotice", "已生成演示单据 #" + id);
+        return "redirect:/#records";
+    }
+
     @PostMapping("/records/{id}/approve")
-    String approve(@PathVariable long id, Authentication authentication) {
+    String approve(@PathVariable long id, Authentication authentication, RedirectAttributes redirect) {
         View view = view(authentication);
         business.approve(id, view.subject(), view.access().require(Permissions.APPROVE));
+        redirect.addFlashAttribute("recordNotice", "单据 #" + id + " 已通过审核。");
         return "redirect:/#records";
     }
 

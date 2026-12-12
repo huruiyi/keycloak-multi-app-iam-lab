@@ -171,6 +171,10 @@ dd { overflow-wrap: anywhere; }
 #records td:last-child, #records th:last-child { text-align: right; }
 #records .empty { padding-top: 16px; }
 #records button { font-size: 13px; min-height: 32px; padding-block: 5px; }
+#records .create-demo { color: var(--accent); border-color: #bdd0fa; }
+#records .create-demo::before { content: "+" / ""; font-size: 17px; line-height: 1; }
+#records td:first-child { color: var(--muted); }
+.record-notice { margin-right: auto; color: #126b51; font-size: 13px; }
 .centered {
     display: grid;
     /* 浏览器扩展可能向 body 插入元素，单独为卡片保留一整行。 */
@@ -208,7 +212,9 @@ dd { overflow-wrap: anywhere; }
 }
 
 
-.login form { display: grid; gap: 18px; margin-top: 24px; }
+.login h1 { margin-bottom: 6px; }
+.login-notice { min-height: 1.55em; }
+.login form { display: grid; gap: 18px; margin-top: 6px; }
 .login input, .login button { min-height: 44px; }
 .login .hint { font-size: 13px; text-align: center; margin-top: 20px; }
 .login [role=alert] { color: #b32634; }

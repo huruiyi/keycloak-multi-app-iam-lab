@@ -36,12 +36,22 @@
     </section>
     <div>
         <section class="card" id="records" th:if="${view.access.permissions.containsKey('records:read')}">
-            <div class="heading"><h2>业务单据</h2><a th:href="@{/api/records}">查看 JSON</a></div>
+            <div class="heading">
+                <h2>业务单据</h2>
+                <span class="record-notice" role="status" th:if="${recordNotice}" th:text="${recordNotice}"></span>
+                <div class="actions">
+                    <a th:href="@{/api/records}">查看 JSON</a>
+                    <form method="post" th:action="@{/records/demo}" th:if="${view.access.permissions.containsKey('records:approve')}">
+                        <button class="create-demo" type="submit">生成演示单据</button>
+                    </form>
+                </div>
+            </div>
             <p class="empty" th:if="${#lists.isEmpty(records)}">当前范围内没有单据。</p>
             <table th:unless="${#lists.isEmpty(records)}">
-                <thead><tr><th>名称</th><th>状态</th><th>操作</th></tr></thead>
+                <thead><tr><th>编号</th><th>名称</th><th>状态</th><th>操作</th></tr></thead>
                 <tbody>
                 <tr th:each="record : ${records}">
+                    <td><code th:text="|#${record.id}|"></code></td>
                     <td th:text="${record.title}"></td>
                     <td><span class="status" th:classappend="${record.status == 'OPEN'} ? 'pending'"
                               th:text="${record.status == 'OPEN'} ? '待审核' : '已审核'"></span></td>

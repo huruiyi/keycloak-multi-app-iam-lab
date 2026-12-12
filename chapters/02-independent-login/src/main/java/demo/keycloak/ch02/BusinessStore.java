@@ -29,8 +29,15 @@ class BusinessStore {
     List<BusinessRecord> records(String subject, Scope scope) {
         return scoped(jdbc.sql("""
                 select id, tenant_id, org_id, title, status from business_record where
-                """ + VISIBLE + " order by id"), subject, scope)
+                """ + VISIBLE + " order by id desc"), subject, scope)
                 .query(BusinessRecord.class).list();
+    }
+
+    long createDemo(String subject, String title) {
+        return jdbc.sql("""
+                insert into business_record (tenant_id, org_id, owner_subject, title)
+                values (0, 0, :subject, :title) returning id
+                """).param("subject", subject).param("title", title).query(Long.class).single();
     }
 
     void approve(long id, String subject, Scope scope) {
