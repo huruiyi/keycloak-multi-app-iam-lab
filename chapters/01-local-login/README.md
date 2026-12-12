@@ -12,7 +12,7 @@
 
 ## 测试步骤
 
-用 `zhangsan` 登录，审核一条采购单。查看 `/api/records`，确认该单据的状态为 `APPROVED`。登录逻辑和 BCrypt 密码初始化在 `SecurityConfig.java` 中。
+用 `zhangsan` 登录，点击「生成演示单据」新增一条待审核的采购单。新单据排在最上方，历史记录会保留。记下单据编号，点击「通过审核」，在 `/api/records` 中找到同一编号，确认状态为 `APPROVED`。可随时生成下一条继续演示。登录逻辑和 BCrypt 密码初始化在 `SecurityConfig.java` 中。
 
 ## 单独开发
 
