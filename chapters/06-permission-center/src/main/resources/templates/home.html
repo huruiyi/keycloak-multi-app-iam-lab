@@ -2,71 +2,95 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${title})}"></head>
 <body>
-<header>
-    <h1 th:text="${title}"></h1>
-    <form method="post" th:action="@{/logout}"><button type="submit">退出当前应用</button></form>
+<header class="topbar">
+    <div class="container bar">
+        <h1 class="brand"><span th:replace="~{layout :: mark}"></span><span th:text="${title}"></span></h1>
+        <form method="post" th:action="@{/logout}"><button type="submit">退出当前应用</button></form>
+    </div>
 </header>
-<section>
-    <h2>当前账号</h2>
-    <dl>
-        <dt>用户</dt><dd th:text="| ${view.realName}（${view.username}）|"></dd>
-        <dt>OIDC sub</dt><dd><code th:text="${view.subject}"></code></dd>
-        <dt>业务用户 ID</dt><dd th:text="${view.userId}"></dd>
-    </dl>
-    <nav>
-        <a th:if="${center and view.directory.profile.administrator}" th:href="@{/admin}">用户与统一授权</a>
-        <a th:href="@{/api/me}">身份与授权 JSON</a>
-        <a th:each="menu : ${view.access.menus}" th:href="${menu.href}" th:text="${menu.label}"></a>
-    </nav>
-</section>
-<section th:unless="${center}">
-    <h2>租户与组织</h2>
-    <p th:if="${#lists.isEmpty(view.directory.tenants)}">当前账号没有可用租户。</p>
-    <form class="row" method="post" th:action="@{/tenant}" th:unless="${#lists.isEmpty(view.directory.tenants)}">
-        <label>当前租户
-            <select name="tenantId" required>
-                <option th:if="${view.activeTenant == null}" value="">请选择</option>
-                <option th:each="tenant : ${view.directory.tenants}" th:value="${tenant.id}" th:text="${tenant.name}"
-                        th:selected="${view.activeTenant != null and view.activeTenant.id == tenant.id}"></option>
-            </select>
-        </label>
-        <button type="submit">切换租户</button>
-    </form>
-    <form class="row" method="post" th:action="@{/organization}" th:if="${view.activeTenant != null}">
-        <label>当前组织
-            <select name="orgId">
-                <option value="0">全部已授权数据</option>
-                <option th:each="org : ${view.activeTenant.organizations}" th:value="${org.id}" th:text="${org.name}"
-                        th:selected="${view.orgId == org.id}"></option>
-            </select>
-        </label>
-        <button type="submit">切换组织</button>
-    </form>
-</section>
-<section th:if="${view.activeTenant != null}">
-    <h2>当前角色</h2>
-    <p th:if="${#lists.isEmpty(view.access.roles)}">当前范围没有角色。</p>
-    <ul th:unless="${#lists.isEmpty(view.access.roles)}"><li th:each="role : ${view.access.roles}" th:text="${role.name}"></li></ul>
-</section>
-<section id="records" th:if="${view.access.permissions.containsKey('records:read')}">
-    <h2>业务单据</h2>
-    <p><a th:href="@{/api/records}">查看 JSON</a></p>
-    <p th:if="${#lists.isEmpty(records)}">当前范围内没有单据。</p>
-    <table th:unless="${#lists.isEmpty(records)}">
-        <thead><tr><th>名称</th><th>状态</th><th>操作</th></tr></thead>
-        <tbody>
-        <tr th:each="record : ${records}">
-            <td th:text="${record.title}"></td>
-            <td th:text="${record.status == 'OPEN'} ? '待审核' : '已审核'"></td>
-            <td>
-                <form method="post" th:action="@{/records/{id}/approve(id=${record.id})}"
-                      th:if="${record.status == 'OPEN' and view.access.permissions.containsKey('records:approve')}">
-                    <button type="submit">通过审核</button>
-                </form>
-            </td>
-        </tr>
-        </tbody>
-    </table>
-</section>
+<main class="container dashboard">
+    <section class="card panel account">
+        <h2>当前账号</h2>
+        <div class="person">
+            <span class="initial" aria-hidden="true" th:text="${#strings.substring(view.realName, 0, 1)}"></span>
+            <div>
+                <strong th:text="${view.realName}"></strong>
+                <p th:if="${view.realName != view.username}" th:text="${view.username}"></p>
+            </div>
+        </div>
+        <dl>
+            <div><dt>OIDC sub</dt><dd><code th:text="${view.subject}"></code></dd></div>
+            <div><dt>业务用户 ID</dt><dd th:text="${view.userId}"></dd></div>
+            <div th:if="${view.activeTenant != null}">
+                <dt>当前角色</dt>
+                <dd th:if="${#lists.isEmpty(view.access.roles)}">未分配角色</dd>
+                <dd class="actions" th:unless="${#lists.isEmpty(view.access.roles)}">
+                    <span class="role" th:each="role : ${view.access.roles}" th:text="${role.name}"></span>
+                </dd>
+            </div>
+        </dl>
+        <nav aria-label="账号与业务">
+            <a th:each="menu : ${view.access.menus}" th:href="${menu.href}" th:text="${menu.label}"></a>
+            <a th:href="@{/api/me}">身份与授权 JSON</a>
+        </nav>
+    </section>
+    <div>
+        <section class="card panel center-links" th:if="${center}">
+            <h2>统一授权</h2>
+            <nav th:if="${view.directory.profile.administrator}">
+                <a th:href="@{/admin}">用户与统一授权</a>
+                <a th:href="@{/admin#membership}">租户与组织</a>
+                <a th:href="@{/admin#authorization}">跨应用角色授权</a>
+                <a th:href="@{/admin#audit}">审计记录</a>
+            </nav>
+            <p th:unless="${view.directory.profile.administrator}">当前账号可以查看自己的身份信息，用户管理和授权操作需要管理员权限。</p>
+        </section>
+        <section class="card panel" th:unless="${center}">
+            <h2>租户与组织</h2>
+            <p th:if="${#lists.isEmpty(view.directory.tenants)}">当前账号没有可用租户。</p>
+            <form class="row" method="post" th:action="@{/tenant}" th:unless="${#lists.isEmpty(view.directory.tenants)}">
+                <label>当前租户
+                    <select name="tenantId" required>
+                        <option th:if="${view.activeTenant == null}" value="">请选择租户</option>
+                        <option th:each="tenant : ${view.directory.tenants}" th:value="${tenant.id}" th:text="${tenant.name}"
+                                th:selected="${view.activeTenant != null and view.activeTenant.id == tenant.id}"></option>
+                    </select>
+                </label>
+                <button type="submit" class="primary">切换租户</button>
+            </form>
+            <form class="row" method="post" th:action="@{/organization}" th:if="${view.activeTenant != null}">
+                <label>当前组织
+                    <select name="orgId">
+                        <option value="0">全部已授权数据</option>
+                        <option th:each="org : ${view.activeTenant.organizations}" th:value="${org.id}" th:text="${org.name}"
+                                th:selected="${view.orgId == org.id}"></option>
+                    </select>
+                </label>
+                <button type="submit">切换组织</button>
+            </form>
+        </section>
+        <section class="card" id="records" th:if="${view.access.permissions.containsKey('records:read')}">
+            <div class="heading"><h2>业务单据</h2><a th:href="@{/api/records}">查看 JSON</a></div>
+            <p class="empty" th:if="${#lists.isEmpty(records)}">当前范围内没有单据。</p>
+            <table th:unless="${#lists.isEmpty(records)}">
+                <thead><tr><th>名称</th><th>状态</th><th>操作</th></tr></thead>
+                <tbody>
+                <tr th:each="record : ${records}">
+                    <td th:text="${record.title}"></td>
+                    <td><span class="status" th:classappend="${record.status == 'OPEN'} ? 'pending'"
+                              th:text="${record.status == 'OPEN'} ? '待审核' : '已审核'"></span></td>
+                    <td>
+                        <form method="post" th:action="@{/records/{id}/approve(id=${record.id})}"
+                              th:if="${record.status == 'OPEN' and view.access.permissions.containsKey('records:approve')}">
+                            <button class="primary" type="submit">通过审核</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+        <p class="card empty" th:if="${view.activeTenant != null and !view.access.permissions.containsKey('records:read')}">当前账号没有单据查看权限。</p>
+    </div>
+</main>
 </body>
 </html>

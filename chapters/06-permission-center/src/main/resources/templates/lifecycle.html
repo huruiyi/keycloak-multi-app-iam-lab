@@ -1,165 +1,345 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout :: head('用户与统一授权')}"></head>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>用户与统一授权 · 权限中心</title>
+    <link rel="stylesheet" th:href="@{/app.css}">
+    <link rel="stylesheet" th:href="@{/admin.css}">
+    <script defer th:src="@{/authorization.js}"></script>
+</head>
 <body>
-<p><a th:href="@{/}">返回权限中心</a></p>
-<h1>用户与统一授权</h1>
-<nav>
-    <a href="#membership">租户与组织成员</a>
-    <a href="#authorization">跨应用角色授权</a>
-    <a href="#audit">审计记录</a>
-</nav>
-<section>
-    <h2>创建用户</h2>
-    <form class="row" method="post" th:action="@{/admin/create}">
-        <label>用户名 <input name="username" required></label>
-        <label>姓名 <input name="realName" required></label>
-        <label>邮箱 <input type="email" name="email" required></label>
-        <button type="submit">创建待启用账号</button>
-    </form>
-</section>
-<section>
-    <h2>账号生命周期</h2>
-    <article th:each="account : ${accounts}">
-        <h3 th:text="|${account.username} · ${account.realName} · ${account.status}|"></h3>
-        <p><code th:text="${account.keycloakUserId}"></code></p>
-        <th:block th:unless="${account.administrator or account.status == 'RETIRED'}">
-            <form class="row" method="post" th:action="@{/admin/profile}">
-                <input type="hidden" name="target" th:value="${account.keycloakUserId}">
-                <label>姓名 <input name="realName" th:value="${account.realName}" required></label>
-                <label>邮箱 <input type="email" name="email" th:value="${account.email}" required></label>
-                <label>手机 <input name="phone" th:value="${account.phone}"></label>
-                <button type="submit">保存资料</button>
-            </form>
-            <form class="row" method="post" th:action="@{/admin/password}">
-                <input type="hidden" name="target" th:value="${account.keycloakUserId}">
-                <label>临时密码 <input type="password" name="password" maxlength="100" required></label>
-                <button type="submit">重置密码</button>
-            </form>
-            <form class="row" method="post" th:action="@{/admin/sessions}">
-                <input type="hidden" name="target" th:value="${account.keycloakUserId}">
-                <button type="submit">清除 SSO 会话</button>
-            </form>
-            <form class="row" method="post" th:action="@{/admin/status}">
-                <input type="hidden" name="target" th:value="${account.keycloakUserId}">
-                <button type="submit" name="action" value="ACTIVE">启用</button>
-                <button type="submit" name="action" value="DISABLED">禁用并注销会话</button>
-                <button type="submit" name="action" value="RETIRED">离职归档</button>
-            </form>
-        </th:block>
-        <form method="post" th:action="@{/admin/status}" th:if="${account.status == 'RETIRED'}">
-            <input type="hidden" name="target" th:value="${account.keycloakUserId}">
-            <button type="submit" name="action" value="RETIRED">重试离职会话清理</button>
-        </form>
-    </article>
-</section>
-<section id="membership">
-    <h2>租户与组织成员</h2>
-    <p th:if="${#lists.isEmpty(targets)}">请先创建一个可管理的用户。</p>
-    <form th:unless="${#lists.isEmpty(targets)}" class="row" method="post" th:action="@{/admin/membership}">
-        <label>用户
-            <select name="target" required>
-                <option th:each="account : ${targets}" th:selected="${account.keycloakUserId == selectedUser}"
-                        th:value="${account.keycloakUserId}" th:text="${account.username}"></option>
-            </select>
-        </label>
-        <label>租户
-            <select name="tenant" required>
-                <option th:each="tenant : ${tenants}" th:selected="${tenant.id == selectedTenant}"
-                        th:value="${tenant.id}" th:text="${tenant.name}"></option>
-            </select>
-        </label>
-        <label>组织
-            <select name="organization" required>
-                <option value="" disabled selected>请选择操作范围</option>
-                <option value="0">整个租户</option>
-                <option th:each="org : ${organizations}" th:attr="data-parent=${org.tenantId}"
-                        th:value="${org.id}" th:text="${org.name}"></option>
-            </select>
-        </label>
-        <button type="submit" name="grant" value="true">加入</button>
-        <button type="submit" name="grant" value="false">移除</button>
-    </form>
-    <p>加入组织时会自动加入该租户。选择「整个租户」并移除，会同时撤销该用户在本租户的所有组织关系和应用角色。</p>
-    <table th:unless="${#lists.isEmpty(memberships)}">
-        <thead><tr><th>用户</th><th>已加入的租户</th><th>所属组织</th></tr></thead>
-        <tbody>
-        <tr th:each="item : ${memberships}">
-            <td th:text="${item.username}"></td>
-            <td th:text="${item.tenantName}"></td>
-            <td th:text="${item.organizations ?: '未加入组织'}"></td>
-        </tr>
-        </tbody>
-    </table>
-</section>
-<section id="authorization">
-    <h2>跨应用角色授权</h2>
-    <p role="status" th:if="${grantResult}" th:text="${grantResult}"></p>
-    <p th:if="${#lists.isEmpty(targets)}">请先创建用户并分配租户。</p>
-    <form th:unless="${#lists.isEmpty(targets)}" class="row" method="post" th:action="@{/admin/authorization}">
-        <label>用户
-            <select name="target" required>
-                <option th:each="account : ${targets}" th:selected="${account.keycloakUserId == selectedUser}"
-                        th:value="${account.keycloakUserId}" th:text="${account.username}"></option>
-            </select>
-        </label>
-        <label>租户
-            <select name="tenant" required th:attr="data-selected=${selectedTenant}">
-                <option th:each="item : ${memberships}" th:attr="data-parent=${item.subject}"
-                        th:value="${item.tenantId}" th:text="${item.tenantName}"></option>
-            </select>
-        </label>
-        <label>应用
-            <select name="app" required>
-                <option value="app-a">App A 采购系统</option>
-                <option value="app-b" th:selected="${selectedApp == 'app-b'}">App B 供应商系统</option>
-            </select>
-        </label>
-        <label>角色
-            <select name="role" required>
-                <option value="" disabled selected>请选择角色</option>
-                <th:block th:each="entry : ${rolesByApp}">
-                    <option th:each="role : ${entry.value}" th:attr="data-parent=${entry.key}"
-                            th:value="${role.code}" th:text="${role.name}"></option>
-                </th:block>
-            </select>
-        </label>
-        <button type="submit" name="grant" value="true" disabled>授予</button>
-    </form>
-    <p th:if="${#lists.isEmpty(grants)}">尚未分配应用角色。</p>
-    <table th:unless="${#lists.isEmpty(grants)}">
-        <thead><tr><th>用户</th><th>租户</th><th>应用</th><th>角色</th><th>查看范围</th><th>审核范围</th><th>操作</th></tr></thead>
-        <tbody>
-        <tr th:each="grant : ${grants}">
-            <td th:text="${grant.username}"></td>
-            <td th:text="${grant.tenantName}"></td>
-            <td th:text="${grant.appCode == 'app-a' ? 'App A' : 'App B'}"></td>
-            <td th:text="${grant.roleName}"></td>
-            <td th:text="${grant.readScope?.label ?: '无权限'}"></td>
-            <td th:text="${grant.approveScope?.label ?: '无权限'}"></td>
-            <td>
-                <form method="post" th:action="@{/admin/authorization}">
-                    <input type="hidden" name="target" th:value="${grant.subject}">
-                    <input type="hidden" name="tenant" th:value="${grant.tenantId}">
-                    <input type="hidden" name="app" th:value="${grant.appCode}">
-                    <input type="hidden" name="role" th:value="${grant.roleCode}">
-                    <button type="submit" name="grant" value="false">撤销</button>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="shield" viewBox="0 0 24 24">
+        <path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Z"/>
+        <circle cx="12" cy="10" r="1.6" fill="currentColor"/><path d="M12 12v3"/>
+    </symbol>
+    <symbol id="people" viewBox="0 0 24 24">
+        <circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 3a4 4 0 0 1 0 8m2 3q4 1 4 6"/>
+    </symbol>
+    <symbol id="tree" viewBox="0 0 24 24">
+        <rect x="8" y="2" width="8" height="6" rx="1.5"/><rect x="2" y="16" width="7" height="6" rx="1.5"/>
+        <rect x="15" y="16" width="7" height="6" rx="1.5"/><path d="M12 8v4m-7 4v-4h14v4"/>
+    </symbol>
+    <symbol id="verified" viewBox="0 0 24 24">
+        <path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Zm-4 9 3 3 5-5"/>
+    </symbol>
+    <symbol id="history" viewBox="0 0 24 24">
+        <path d="M3 4v5h5M3 9a9 9 0 1 1 1 8m8-10v5l3 2"/>
+    </symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24">
+        <path d="m4 15 12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1Zm10-10 5 5M13 21h8"/>
+    </symbol>
+    <symbol id="copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/>
+    </symbol>
+    <symbol id="key" viewBox="0 0 24 24">
+        <path d="M10 14a6.5 6.5 0 1 1 4 1L11 18H8v3H3v-4Z"/><circle cx="16" cy="8" r="1"/>
+    </symbol>
+    <symbol id="monitor" viewBox="0 0 24 24">
+        <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/>
+    </symbol>
+    <symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="archive" viewBox="0 0 24 24">
+        <rect x="2" y="4" width="20" height="4" rx="1"/><path d="M4 8v12h16V8m-10 5h4"/>
+    </symbol>
+</svg>
+
+<header class="topbar">
+    <div class="container bar">
+        <a class="brand" th:href="@{/}"><span class="mark"><svg><use href="#shield"/></svg></span>统一权限中心</a>
+        <nav aria-label="权限管理">
+            <a href="#users" aria-current="page"><svg><use href="#people"/></svg>用户管理</a>
+            <a href="#membership"><svg><use href="#tree"/></svg>租户与组织</a>
+            <a href="#authorization"><svg><use href="#verified"/></svg>角色授权</a>
+            <a href="#audit"><svg><use href="#history"/></svg>审计记录</a>
+        </nav>
+        <a class="back" th:href="@{/}"><svg><use href="#back"/></svg>返回首页</a>
+        <span class="operator" th:text="${operator}"></span>
+    </div>
+</header>
+
+<main class="container" th:attr="data-selected=${selectedUser}">
+    <div id="notice" role="status" th:text="${message}"></div>
+    <section id="users" class="view" aria-labelledby="users-title">
+        <div class="title">
+            <h1 id="users-title">用户管理</h1>
+            <button type="button" class="primary" data-dialog="create"><svg><use href="#plus"/></svg>创建用户</button>
+        </div>
+        <div class="workspace">
+            <aside class="card directory">
+                <h2>用户列表 <span class="count" th:text="${#lists.size(accounts)}"></span></h2>
+                <label class="search">
+                    <svg><use href="#search"/></svg>
+                    <input id="search-users" type="search" placeholder="搜索姓名或用户名" aria-label="搜索姓名或用户名">
+                </label>
+                <div class="user-list">
+                    <button type="button" class="user" th:each="account : ${accounts}"
+                            th:attr="data-subject=${account.keycloakUserId},aria-controls=|account-${account.id}|">
+                        <span th:replace="~{:: avatar(${account})}"></span>
+                        <span class="identity">
+                            <strong th:text="${account.realName}"></strong>
+                            <span th:text="${account.username}"></span>
+                        </span>
+                        <span class="indicator" th:classappend="${account.status}"
+                              th:title="${account.status == 'ACTIVE' ? '已启用' : (account.status == 'DISABLED' ? '已禁用' : '已归档')}"></span>
+                    </button>
+                </div>
+                <p class="empty" id="no-match" hidden>没有匹配的用户</p>
+            </aside>
+
+            <article th:each="account : ${accounts}" th:id="|account-${account.id}|" hidden
+                     th:with="editable=${!account.administrator and account.status != 'RETIRED'}">
+                <section class="card profile">
+                    <div class="profile-head" th:with="user=${account}">
+                        <span th:fragment="avatar(user)" class="avatar" aria-hidden="true"
+                              th:classappend="${user.administrator ? 'violet' : (user.id % 2 == 0 ? 'teal' : 'blue')}"
+                              th:text="${user.administrator ? '管' : #strings.substring(user.realName, 0, 1)}"></span>
+                        <div class="identity">
+                            <div class="name">
+                                <h2 th:text="${account.realName}"></h2>
+                                <span class="status" th:classappend="${account.status}" th:switch="${account.status}">
+                                    <span th:case="'ACTIVE'">已启用</span>
+                                    <span th:case="'DISABLED'">已禁用</span>
+                                    <span th:case="'RETIRED'">已归档</span>
+                                </span>
+                            </div>
+                            <span th:text="${account.username}"></span>
+                        </div>
+                        <button th:if="${editable}" type="button" data-dialog="edit-profile"
+                                th:attr="data-name=${account.realName},data-email=${account.email},data-phone=${account.phone}">
+                            <svg><use href="#edit"/></svg>编辑资料
+                        </button>
+                    </div>
+                    <dl>
+                        <div><dt>邮箱</dt><dd th:text="${account.email ?: '未设置'}"></dd></div>
+                        <div><dt>手机号</dt><dd th:text="${account.phone ?: '未设置'}"></dd></div>
+                        <div><dt>所属租户</dt><dd class="tenants">
+                            <span th:each="tenant : ${userTenants[account.keycloakUserId]}" th:text="${tenant}"></span>
+                            <th:block th:unless="${userTenants.containsKey(account.keycloakUserId)}">未加入租户</th:block>
+                        </dd></div>
+                        <div class="subject">
+                            <dt>Keycloak ID</dt>
+                            <dd><code th:text="${account.keycloakUserId}"></code>
+                                <button class="icon" type="button" data-copy aria-label="复制 Keycloak ID" title="复制 Keycloak ID">
+                                    <svg><use href="#copy"/></svg>
+                                </button>
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+                <section class="card security" th:if="${editable}">
+                    <h2>账号与安全</h2>
+                    <div class="setting">
+                        <svg class="blue"><use href="#key"/></svg>
+                        <div><h3>登录密码</h3><p>重置后，用户下次登录时需修改临时密码。</p></div>
+                        <button type="button" data-dialog="reset-password">重置密码</button>
+                    </div>
+                    <form class="setting" method="post" th:action="@{/admin/sessions}">
+                        <input type="hidden" name="target" th:value="${account.keycloakUserId}">
+                        <svg class="teal"><use href="#monitor"/></svg>
+                        <div><h3>单点登录会话</h3><p>让用户从应用 A、应用 B 和权限中心下线。</p></div>
+                        <button type="submit">清除 SSO 会话</button>
+                    </form>
+                    <form class="setting" method="post" th:action="@{/admin/status}">
+                        <input type="hidden" name="target" th:value="${account.keycloakUserId}">
+                        <svg class="amber"><use href="#ban"/></svg>
+                        <div><h3>账号状态</h3>
+                            <p th:text="${account.status == 'ACTIVE' ? '禁用后将清除会话，用户无法再次登录。' : '启用后，用户可使用已设置的密码登录。'}"></p>
+                        </div>
+                        <button th:if="${account.status == 'ACTIVE'}" type="submit" name="action" value="DISABLED">禁用账号</button>
+                        <aside th:if="${account.status == 'DISABLED'}" class="retry">
+                            <button type="submit" name="action" value="ACTIVE">启用账号</button>
+                            <button type="submit" class="text-button" name="action" value="DISABLED"
+                                    title="上次禁用失败时，再次同步禁用状态并注销会话">重试禁用</button>
+                        </aside>
+                    </form>
+                    <form class="setting" method="post" th:action="@{/admin/status}">
+                        <input type="hidden" name="target" th:value="${account.keycloakUserId}">
+                        <svg class="rose"><use href="#archive"/></svg>
+                        <div><h3>离职处理</h3><p>移除租户、组织和应用角色，保留审计记录。</p></div>
+                        <button class="danger" type="submit" name="action" value="RETIRED" data-archive>离职归档</button>
+                    </form>
+                </section>
+                <section class="card security" th:if="${account.administrator}">
+                    <h2>中心管理员</h2><p>此账号用于管理用户、组织和应用授权，账号资料由 Keycloak 管理。</p>
+                </section>
+                <form class="card setting" method="post" th:action="@{/admin/status}" th:if="${account.status == 'RETIRED'}">
+                    <input type="hidden" name="target" th:value="${account.keycloakUserId}">
+                    <svg class="rose"><use href="#archive"/></svg>
+                    <div><h3>已离职归档</h3><p>如果上次会话清理失败，可再次执行。</p></div>
+                    <button type="submit" name="action" value="RETIRED">重试离职会话清理</button>
                 </form>
-            </td>
-        </tr>
-        </tbody>
-    </table>
-</section>
-<section id="audit">
-    <h2>最近 50 条审计记录</h2>
-    <table>
-        <thead><tr><th>时间</th><th>操作者 sub</th><th>目标 sub</th><th>操作</th><th>详情</th></tr></thead>
-        <tbody><tr th:each="event : ${events}">
-            <td th:text="${event.createdAt}"></td><td th:text="${event.actorSubject}"></td><td th:text="${event.targetSubject}"></td>
-            <td th:text="${event.action}"></td><td th:text="${event.detail}"></td>
-        </tr></tbody>
-    </table>
-</section>
-<script th:src="@{/authorization.js}"></script>
+            </article>
+        </div>
+    </section>
+
+    <section id="membership" class="view" aria-labelledby="membership-title" hidden>
+        <div class="title"><h1 id="membership-title">租户与组织成员</h1></div>
+        <p class="card empty" th:if="${#lists.isEmpty(targets)}">请先创建一个可管理的用户。</p>
+        <form th:unless="${#lists.isEmpty(targets)}" class="card form-grid" method="post" th:action="@{/admin/membership}">
+            <label>用户
+                <select name="target" required>
+                    <option th:each="account : ${targets}" th:selected="${account.keycloakUserId == selectedUser}"
+                            th:value="${account.keycloakUserId}" th:text="${account.username}"></option>
+                </select>
+            </label>
+            <label>租户
+                <select name="tenant" required>
+                    <option th:each="tenant : ${tenants}" th:selected="${tenant.id == selectedTenant}"
+                            th:value="${tenant.id}" th:text="${tenant.name}"></option>
+                </select>
+            </label>
+            <label>组织
+                <select name="organization" required>
+                    <option value="" disabled selected>请选择操作范围</option>
+                    <option value="0">整个租户</option>
+                    <option th:each="org : ${organizations}" th:attr="data-parent=${org.tenantId}"
+                            th:value="${org.id}" th:text="${org.name}"></option>
+                </select>
+            </label>
+            <div class="actions">
+                <button type="submit" class="primary" name="grant" value="true">加入</button>
+                <button type="submit" name="grant" value="false">移除</button>
+            </div>
+            <p>加入组织时会自动加入该租户。移除整个租户时，会一并撤销用户在该租户的组织关系和应用角色。</p>
+        </form>
+        <div class="card">
+            <p class="empty" th:if="${memberships.isEmpty()}">暂无租户成员</p>
+            <table th:unless="${#lists.isEmpty(memberships)}">
+                <thead><tr><th>用户</th><th>已加入的租户</th><th>所属组织</th></tr></thead>
+                <tbody>
+                <tr th:each="item : ${memberships}">
+                    <td><strong th:text="${item.username}"></strong></td>
+                    <td th:text="${item.tenantName}"></td>
+                    <td th:text="${item.organizations ?: '未加入组织'}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section id="authorization" class="view" aria-labelledby="authorization-title" hidden>
+        <div class="title"><h1 id="authorization-title">跨应用角色授权</h1></div>
+        <p class="card empty" th:if="${#lists.isEmpty(targets)}">请先创建用户并分配租户。</p>
+        <form th:unless="${#lists.isEmpty(targets)}" class="card form-grid" method="post" th:action="@{/admin/authorization}">
+            <label>用户
+                <select name="target" required>
+                    <option th:each="account : ${targets}" th:selected="${account.keycloakUserId == selectedUser}"
+                            th:value="${account.keycloakUserId}" th:text="${account.username}"></option>
+                </select>
+            </label>
+            <label>租户
+                <select name="tenant" required th:attr="data-selected=${selectedTenant}">
+                    <option th:each="item : ${memberships}" th:attr="data-parent=${item.subject}"
+                            th:value="${item.tenantId}" th:text="${item.tenantName}"></option>
+                </select>
+            </label>
+            <label>应用
+                <select name="app" required>
+                    <option value="app-a">App A 采购系统</option>
+                    <option value="app-b" th:selected="${selectedApp == 'app-b'}">App B 供应商系统</option>
+                </select>
+            </label>
+            <label>角色
+                <select name="role" required>
+                    <option value="" disabled selected>请选择角色</option>
+                    <th:block th:each="entry : ${rolesByApp}">
+                        <option th:each="role : ${entry.value}" th:attr="data-parent=${entry.key}"
+                                th:value="${role.code}" th:text="${role.name}"></option>
+                    </th:block>
+                </select>
+            </label>
+            <button type="submit" name="grant" class="primary" value="true" disabled>授予</button>
+        </form>
+        <div class="card">
+            <p class="empty" th:if="${#lists.isEmpty(grants)}">尚未分配应用角色。</p>
+            <table th:unless="${#lists.isEmpty(grants)}">
+                <thead><tr><th>用户</th><th>租户</th><th>应用</th><th>角色</th><th>查看范围</th><th>审核范围</th><th>操作</th></tr></thead>
+                <tbody>
+                <tr th:each="grant : ${grants}">
+                    <td><strong th:text="${grant.username}"></strong></td>
+                    <td th:text="${grant.tenantName}"></td>
+                    <td th:text="${grant.appCode == 'app-a' ? 'App A' : 'App B'}"></td>
+                    <td><span class="role" th:text="${grant.roleName}"></span></td>
+                    <td th:text="${grant.readScope?.label ?: '无权限'}"></td>
+                    <td th:text="${grant.approveScope?.label ?: '无权限'}"></td>
+                    <td>
+                        <form method="post" th:action="@{/admin/authorization}">
+                            <input type="hidden" name="target" th:value="${grant.subject}">
+                            <input type="hidden" name="tenant" th:value="${grant.tenantId}">
+                            <input type="hidden" name="app" th:value="${grant.appCode}">
+                            <input type="hidden" name="role" th:value="${grant.roleCode}">
+                            <button type="submit" name="grant" value="false" class="text-button">撤销</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="audit" class="view" aria-labelledby="audit-title" hidden>
+        <div class="title"><h1 id="audit-title">审计记录</h1><span>最近 50 条操作</span></div>
+        <div class="card">
+            <div class="empty" th:if="${events.isEmpty()}">
+                <svg><use href="#history"/></svg>
+                <h2>暂无审计记录</h2>
+                <p>创建用户、调整组织或修改授权后，可以在这里查看操作记录。</p>
+            </div>
+            <table th:unless="${events.isEmpty()}">
+                <thead><tr><th>时间</th><th>操作者</th><th>目标用户</th><th>操作</th><th>详情</th></tr></thead>
+                <tbody><tr th:each="event : ${events}">
+                    <td><time th:datetime="${event.createdAt}" th:text="${event.createdAt}"></time></td>
+                    <td><details><summary th:text="${usernames[event.actorSubject] ?: '查看 ID'}"></summary>
+                        <code th:text="${event.actorSubject}"></code></details></td>
+                    <td><details><summary th:text="${usernames[event.targetSubject] ?: '查看 ID'}"></summary>
+                        <code th:text="${event.targetSubject}"></code></details></td>
+                    <td><strong th:text="${event.label}"></strong><small th:text="${event.action}"></small></td>
+                    <td th:text="${event.detail ?: '—'}"></td>
+                </tr></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<dialog id="create" aria-labelledby="create-title">
+    <form method="post" th:action="@{/admin/create}">
+        <h2 id="create-title">创建用户</h2>
+        <label>用户名<input name="username" autocomplete="off" required autofocus></label>
+        <label>姓名<input name="realName" required></label>
+        <label>邮箱<input type="email" name="email" required></label>
+        <p>新账号默认禁用，可在设置密码和授权后启用。</p>
+        <footer><button type="button" data-close>取消</button><button class="primary" type="submit">创建用户</button></footer>
+    </form>
+</dialog>
+<dialog id="edit-profile" aria-labelledby="edit-title">
+    <form method="post" th:action="@{/admin/profile}">
+        <h2 id="edit-title">编辑资料</h2>
+        <input type="hidden" name="target">
+        <label>姓名<input name="realName" required autofocus></label>
+        <label>邮箱<input type="email" name="email" required></label>
+        <label>手机号<input type="tel" name="phone"></label>
+        <footer><button type="button" data-close>取消</button><button class="primary" type="submit">保存资料</button></footer>
+    </form>
+</dialog>
+<dialog id="reset-password" aria-labelledby="password-title">
+    <form method="post" th:action="@{/admin/password}">
+        <h2 id="password-title">重置密码</h2>
+        <input type="hidden" name="target">
+        <p>将清除 <strong data-username></strong> 的所有登录会话，下次登录需修改密码。</p>
+        <label>临时密码<input type="password" name="password" autocomplete="new-password" maxlength="100" required autofocus></label>
+        <footer><button type="button" data-close>取消</button><button class="primary" type="submit">重置密码</button></footer>
+    </form>
+</dialog>
+<dialog id="retire" aria-labelledby="retire-title">
+    <form method="dialog">
+        <h2 id="retire-title">确认离职归档</h2>
+        <p>将停用 <strong data-username></strong> 并移除其所有租户、组织和应用角色。归档后无法在此重新启用。</p>
+        <footer><button type="button" data-close autofocus>取消</button><button class="danger" type="submit" value="archive">确认归档</button></footer>
+    </form>
+</dialog>
 </body>
 </html>

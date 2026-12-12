@@ -3,6 +3,7 @@ package demo.keycloak.ch06;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import demo.keycloak.ch06.Directory.Profile;
 import demo.keycloak.ch06.Permissions.Scope;
@@ -38,12 +39,15 @@ class LifecycleController {
 
     @GetMapping("/admin")
     String dashboard(Authentication authentication, Model model) {
-        requireAdmin(authentication);
+        String actor = requireAdmin(authentication);
         var accounts = jdbc.sql("""
                 select id, keycloak_user_id, username, real_name, email, phone, status, administrator
                 from sys_user order by id
                 """).query(Profile.class).list();
         model.addAttribute("accounts", accounts);
+        var users = accounts.stream().collect(Collectors.toMap(Profile::keycloakUserId, Profile::username));
+        model.addAttribute("operator", users.get(actor));
+        model.addAttribute("usernames", users);
         model.addAttribute("targets", accounts.stream()
                 .filter(account -> !account.administrator() && !account.status().equals("RETIRED")).toList());
         model.addAttribute("tenants", jdbc.sql("select id, tenant_name as name from sys_tenant order by id")
@@ -51,14 +55,17 @@ class LifecycleController {
         model.addAttribute("organizations", jdbc.sql("""
                 select tenant_id, id, org_name as name from sys_org order by tenant_id, id
                 """).query(OrganizationOption.class).list());
-        model.addAttribute("memberships", jdbc.sql("""
+        var memberships = jdbc.sql("""
                 select u.keycloak_user_id as subject, u.username, t.tenant_name, t.id as tenant_id,
                        string_agg(o.org_name, '、' order by o.id) as organizations
                 from sys_user_tenant m join sys_user u on u.id = m.user_id join sys_tenant t on t.id = m.tenant_id
                 left join sys_user_org a on a.user_id = m.user_id and a.tenant_id = m.tenant_id
                 left join sys_org o on o.tenant_id = a.tenant_id and o.id = a.org_id
                 group by u.id, t.id order by u.id, t.id
-                """).query(Membership.class).list());
+                """).query(Membership.class).list();
+        model.addAttribute("memberships", memberships);
+        model.addAttribute("userTenants", memberships.stream().collect(Collectors.groupingBy(
+                Membership::subject, Collectors.mapping(Membership::tenantName, Collectors.toList()))));
         model.addAttribute("grants", jdbc.sql("""
                 select g.subject, u.username, g.tenant_id, t.tenant_name, g.app_code, g.role_code, r.name as role_name,
                        reading.data_scope as read_scope, approval.data_scope as approve_scope
@@ -83,7 +90,7 @@ class LifecycleController {
 
     @PostMapping("/admin/create")
     String create(Authentication authentication, @RequestParam String username, @RequestParam String realName,
-                  @RequestParam String email) {
+                  @RequestParam String email, RedirectAttributes redirect) {
         String actor = requireAdmin(authentication);
         String subject = keycloak.create(required(username), required(realName), required(email));
         try {
@@ -103,12 +110,13 @@ class LifecycleController {
             }
             throw error;
         }
-        return "redirect:/admin";
+        return userPage(redirect, subject, "账号已创建，请设置临时密码并分配租户和角色");
     }
 
     @PostMapping("/admin/profile")
     synchronized String profile(Authentication authentication, @RequestParam String target, @RequestParam String realName,
-                                @RequestParam String email, @RequestParam(defaultValue = "") String phone) {
+                                @RequestParam String email, @RequestParam(defaultValue = "") String phone,
+                                RedirectAttributes redirect) {
         String actor = requireAdmin(authentication);
         managed(target, false);
         keycloak.update(target, Map.of("lastName", required(realName), "email", required(email)));
@@ -118,11 +126,12 @@ class LifecycleController {
                     .param("id", target).update();
             audit(actor, target, "UPDATE_PROFILE", "");
         });
-        return "redirect:/admin";
+        return userPage(redirect, target, "用户资料已保存");
     }
 
     @PostMapping("/admin/status")
-    synchronized String setStatus(Authentication authentication, @RequestParam String target, @RequestParam String action) {
+    synchronized String setStatus(Authentication authentication, @RequestParam String target, @RequestParam String action,
+                                  RedirectAttributes redirect) {
         String actor = requireAdmin(authentication);
         if (!Set.of("ACTIVE", "DISABLED", "RETIRED").contains(action)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "无效的账号状态");
@@ -145,12 +154,12 @@ class LifecycleController {
             keycloak.update(target, Map.of("enabled", false));
             revoke(actor, target);
         }
-        return "redirect:/admin";
+        return userPage(redirect, target, "账号状态已更新");
     }
 
     @PostMapping("/admin/password")
     synchronized String password(Authentication authentication, @RequestParam String target,
-                                 @RequestParam String password) {
+                                 @RequestParam String password, RedirectAttributes redirect) {
         String actor = requireAdmin(authentication);
         managed(target, false);
         if (password.isBlank() || password.length() > 100) {
@@ -159,14 +168,20 @@ class LifecycleController {
         keycloak.resetPassword(target, password);
         audit(actor, target, "RESET_PASSWORD", "");
         revoke(actor, target);
-        return "redirect:/admin";
+        return userPage(redirect, target, "已设置临时密码并清除登录会话");
     }
 
     @PostMapping("/admin/sessions")
-    String sessions(Authentication authentication, @RequestParam String target) {
+    String sessions(Authentication authentication, @RequestParam String target, RedirectAttributes redirect) {
         String actor = requireAdmin(authentication);
         managed(target, true);
         revoke(actor, target);
+        return userPage(redirect, target, "已清除该用户的 SSO 会话");
+    }
+
+    private String userPage(RedirectAttributes redirect, String target, String message) {
+        redirect.addFlashAttribute("selectedUser", target);
+        redirect.addFlashAttribute("message", message);
         return "redirect:/admin";
     }
 
@@ -230,7 +245,7 @@ class LifecycleController {
         if (!changed) {
             result = grant ? "该用户已拥有此角色" : "该角色已撤销";
         }
-        redirect.addFlashAttribute("grantResult", result);
+        redirect.addFlashAttribute("message", result);
         return "redirect:/admin#authorization";
     }
 
@@ -281,5 +296,22 @@ class LifecycleController {
     record Grant(String subject, String username, long tenantId, String tenantName, String appCode,
                  String roleCode, String roleName, Scope readScope, Scope approveScope) {}
 
-    record Event(String actorSubject, String targetSubject, String action, String detail, OffsetDateTime createdAt) {}
+    record Event(String actorSubject, String targetSubject, String action, String detail, OffsetDateTime createdAt) {
+        public String getLabel() {
+            return switch (action) {
+                case "CREATE" -> "创建用户";
+                case "UPDATE_PROFILE" -> "编辑资料";
+                case "ACTIVE" -> "启用账号";
+                case "DISABLED" -> "禁用账号";
+                case "RETIRED" -> "离职归档";
+                case "RESET_PASSWORD" -> "重置密码";
+                case "REVOKE_SESSIONS" -> "清除 SSO 会话";
+                case "ADD_MEMBERSHIP" -> "加入租户或组织";
+                case "REMOVE_MEMBERSHIP" -> "移出租户或组织";
+                case "GRANT_ROLE" -> "授予角色";
+                case "REVOKE_ROLE" -> "撤销角色";
+                default -> action;
+            };
+        }
+    }
 }

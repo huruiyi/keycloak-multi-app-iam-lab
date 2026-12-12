@@ -66,7 +66,7 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain browserSecurity(HttpSecurity http) {
         return http.authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/signed-out").permitAll()
+                        .requestMatchers("/signed-out", "/app.css").permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(Customizer.withDefaults())
                 // 仅接收权限中心撤销会话的通知。用户点击退出时只清理本应用会话。

@@ -1,10 +1,13 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${title})}"></head>
-<body>
-<h1>已退出当前应用</h1>
-<p>Keycloak 会话仍有效时，返回应用会自动登录原账号。</p>
-<p>如需同时测试其他账号，请在隐私窗口打开应用。</p>
-<p><a th:href="@{/}">返回应用</a></p>
+<body class="centered">
+<main class="card message">
+    <span th:replace="~{layout :: mark}"></span>
+    <h1>已退出当前应用</h1>
+    <p>Keycloak 会话仍有效时，返回应用会自动登录原账号。</p>
+    <p>如需同时测试其他账号，请在隐私窗口打开应用。</p>
+    <nav><a class="button primary" th:href="@{/}">返回应用</a></nav>
+</main>
 </body>
 </html>
