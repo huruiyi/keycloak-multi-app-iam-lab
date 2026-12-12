@@ -126,11 +126,18 @@ dd { overflow-wrap: anywhere; }
 .account nav a::after { content: "→" / ""; }
 .centered {
     display: grid;
-    min-height: 100vh;
+    /* 浏览器扩展可能向 body 插入元素，单独为卡片保留一整行。 */
+    grid-template-rows: minmax(100vh, auto);
+    grid-template-rows: minmax(100svh, auto);
     place-items: center;
     background: radial-gradient(ellipse at 45% 0%, #e2edff, transparent 70%), #f6f8fc;
 }
-.message { width: min(92%, 480px); padding: clamp(24px, 4vw, 38px); box-shadow: 0 12px 44px #22406e0d; }
+.message {
+    grid-area: 1 / 1;
+    width: min(92%, 480px);
+    padding: clamp(24px, 4vw, 38px);
+    box-shadow: 0 12px 44px #22406e0d;
+}
 .message .mark { width: 44px; height: 44px; border-radius: 13px; }
 .message h1 { font-size: 22px; margin: 18px 0 12px; overflow-wrap: anywhere; }
 .message p { line-height: 1.8; margin-top: 10px; overflow-wrap: anywhere; }
