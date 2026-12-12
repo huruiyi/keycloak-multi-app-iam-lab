@@ -40,12 +40,22 @@ class BusinessStore {
                 """).param("subject", subject).param("title", title).query(Long.class).single();
     }
 
-    void approve(long id, String subject, Scope scope) {
-        int changed = scoped(jdbc.sql("update business_record set status = 'APPROVED' where id = :id and " + VISIBLE)
+    boolean approve(long id, String subject, Scope scope) {
+        int changed = scoped(jdbc.sql("""
+                update business_record set status = 'APPROVED' where id = :id and status = 'OPEN' and
+                """ + VISIBLE)
                         .param("id", id), subject, scope).update();
-        if (changed == 0) {
+        if (changed > 0) {
+            return true;
+        }
+        // 只在相同授权范围内判断重复审核，其他单据仍按不存在处理。
+        boolean approved = scoped(jdbc.sql("""
+                select exists(select 1 from business_record where id = :id and status = 'APPROVED' and
+                """ + VISIBLE + ")").param("id", id), subject, scope).query(Boolean.class).single();
+        if (!approved) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "业务单据不存在或不在授权数据范围内");
         }
+        return false;
     }
 
     private JdbcClient.StatementSpec scoped(JdbcClient.StatementSpec query, String subject, Scope scope) {
