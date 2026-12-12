@@ -52,10 +52,10 @@
     <div class="container bar">
         <a class="brand" th:href="@{/}"><span class="mark"><svg><use href="#shield"/></svg></span>统一权限中心</a>
         <nav aria-label="权限管理">
-            <a href="#users" aria-current="page"><svg><use href="#people"/></svg>用户管理</a>
-            <a href="#membership"><svg><use href="#tree"/></svg>租户与组织</a>
-            <a href="#authorization"><svg><use href="#verified"/></svg>角色授权</a>
-            <a href="#audit"><svg><use href="#history"/></svg>审计记录</a>
+            <a href="#users" aria-controls="users-view"><svg><use href="#people"/></svg>用户管理</a>
+            <a href="#membership" aria-controls="membership-view"><svg><use href="#tree"/></svg>租户与组织</a>
+            <a href="#authorization" aria-controls="authorization-view"><svg><use href="#verified"/></svg>角色授权</a>
+            <a href="#audit" aria-controls="audit-view"><svg><use href="#history"/></svg>审计记录</a>
         </nav>
         <a class="back" th:href="@{/}"><svg><use href="#back"/></svg>返回首页</a>
         <span class="operator" th:text="${operator}"></span>
@@ -64,7 +64,7 @@
 
 <main class="container" th:attr="data-selected=${selectedUser}">
     <div id="notice" role="status" th:text="${message}"></div>
-    <section id="users" class="view" aria-labelledby="users-title">
+    <section id="users-view" class="view" aria-labelledby="users-title" hidden>
         <div class="title">
             <h1 id="users-title">用户管理</h1>
             <button type="button" class="primary" data-dialog="create"><svg><use href="#plus"/></svg>创建用户</button>
@@ -177,7 +177,7 @@
         </div>
     </section>
 
-    <section id="membership" class="view" aria-labelledby="membership-title" hidden>
+    <section id="membership-view" class="view" aria-labelledby="membership-title" hidden>
         <div class="title"><h1 id="membership-title">租户与组织成员</h1></div>
         <p class="card empty" th:if="${#lists.isEmpty(targets)}">请先创建一个可管理的用户。</p>
         <form th:unless="${#lists.isEmpty(targets)}" class="card form-grid" method="post" th:action="@{/admin/membership}">
@@ -221,7 +221,7 @@
             </table>
         </div>
     </section>
-    <section id="authorization" class="view" aria-labelledby="authorization-title" hidden>
+    <section id="authorization-view" class="view" aria-labelledby="authorization-title" hidden>
         <div class="title"><h1 id="authorization-title">跨应用角色授权</h1></div>
         <p class="card empty" th:if="${#lists.isEmpty(targets)}">请先创建用户并分配租户。</p>
         <form th:unless="${#lists.isEmpty(targets)}" class="card form-grid" method="post" th:action="@{/admin/authorization}">
@@ -281,7 +281,7 @@
         </div>
     </section>
 
-    <section id="audit" class="view" aria-labelledby="audit-title" hidden>
+    <section id="audit-view" class="view" aria-labelledby="audit-title" hidden>
         <div class="title"><h1 id="audit-title">审计记录</h1><span>最近 50 条操作</span></div>
         <div class="card">
             <div class="empty" th:if="${events.isEmpty()}">

@@ -20,13 +20,13 @@ function linkOptions(parent, child, emptyMessage) {
     refresh(child.dataset.selected);
 }
 
-const membership = document.querySelector('#membership > form');
+const membership = document.querySelector('#membership-view > form');
 if (membership) {
     const {tenant, organization} = membership.elements;
     linkOptions(tenant, organization);
 }
 
-const authorization = document.querySelector('#authorization > form');
+const authorization = document.querySelector('#authorization-view > form');
 if (authorization) {
     const {target, tenant, app, role} = authorization.elements;
     linkOptions(target, tenant, '请先加入租户');
@@ -39,8 +39,7 @@ if (authorization) {
     updateSubmit();
 }
 
-const views = document.querySelectorAll('.view');
-const links = document.querySelectorAll('nav a');
+const links = Array.from(document.querySelectorAll('nav a[aria-controls]'));
 const users = Array.from(document.querySelectorAll('.user'));
 const search = document.querySelector('#search-users');
 const notice = document.querySelector('#notice');
@@ -54,19 +53,16 @@ function notify(message) {
 }
 
 function showView() {
-    const id = location.hash.slice(1);
-    const active = Array.from(views).find(view => view.id === id) || views[0];
-    for (const view of views) {
-        view.hidden = view !== active;
-    }
+    // URL 片段只用于选择视图，避免浏览器把面板当成锚点滚动到页首。
+    const active = links.find(link => link.hash === location.hash) || links[0];
     for (const link of links) {
-        if (link.hash === '#' + active.id) {
+        document.getElementById(link.getAttribute('aria-controls')).hidden = link !== active;
+        if (link === active) {
             link.setAttribute('aria-current', 'page');
         } else {
             link.removeAttribute('aria-current');
         }
     }
-    window.scrollTo(0, 0);
 }
 
 function selectUser(button) {

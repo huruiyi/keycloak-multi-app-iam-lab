@@ -96,17 +96,17 @@ dd { margin-top: 4px; overflow-wrap: anywhere; }
     align-items: end;
     gap: 16px;
 }
-#authorization .form-grid { grid-template-columns: 1fr 1fr 1.25fr 1.2fr auto; }
+#authorization-view .form-grid { grid-template-columns: 1fr 1fr 1.25fr 1.2fr auto; }
 .form-grid p { grid-column: 1 / -1; }
 .form-grid button { min-height: 40px; min-width: 76px; }
-#authorization td { white-space: nowrap; }
-#authorization td:last-child, #authorization th:last-child { text-align: right; }
-#authorization td { padding-block: 12px; }
-#audit summary { cursor: pointer; color: #375990; }
-#audit td { overflow-wrap: anywhere; }
-#audit code { display: block; max-width: 20ch; }
-#audit small { display: block; color: var(--muted); }
-#audit .empty { padding-block: 74px; }
+#authorization-view td { white-space: nowrap; }
+#authorization-view td:last-child, #authorization-view th:last-child { text-align: right; }
+#authorization-view td { padding-block: 12px; }
+#audit-view summary { cursor: pointer; color: #375990; }
+#audit-view td { overflow-wrap: anywhere; }
+#audit-view code { display: block; max-width: 20ch; }
+#audit-view small { display: block; color: var(--muted); }
+#audit-view .empty { padding-block: 74px; }
 .empty svg { width: 38px; height: 38px; }
 .empty h2 { margin: 12px 0 6px; color: var(--ink); }
 
@@ -143,8 +143,8 @@ dialog footer { display: flex; justify-content: flex-end; gap: 12px; margin-top:
     .operator { padding-left: 14px; }
     .workspace { grid-template-columns: 265px minmax(0, 1fr); gap: 16px; }
     .subject { grid-column: 1 / -1; }
-    .form-grid, #authorization .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    #authorization .form-grid button { grid-column: 2; justify-self: end; }
+    .form-grid, #authorization-view .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #authorization-view .form-grid button { grid-column: 2; justify-self: end; }
 }
 @media (max-width: 940px) {
     .bar { flex-wrap: wrap; gap: 0 16px; padding-top: 15px; }
@@ -169,14 +169,14 @@ dialog footer { display: flex; justify-content: flex-end; gap: 12px; margin-top:
     .profile-head button, .setting button { font-size: 13px; min-width: 0; padding-inline: 9px; }
     .setting > svg { display: none; }
     dl { grid-template-columns: 1fr; gap: 13px; }
-    .form-grid, #authorization .form-grid { gap: 12px; }
-    #membership .actions { grid-column: 1 / -1; }
-    #membership label:last-of-type { grid-column: 1 / -1; }
+    .form-grid, #authorization-view .form-grid { gap: 12px; }
+    #membership-view .actions { grid-column: 1 / -1; }
+    #membership-view label:last-of-type { grid-column: 1 / -1; }
     .form-grid button { flex: 1; }
-    #authorization .form-grid button { grid-column: 1 / -1; justify-self: stretch; }
-    #authorization table, #audit table { min-width: 740px; }
+    #authorization-view .form-grid button { grid-column: 1 / -1; justify-self: stretch; }
+    #authorization-view table, #audit-view table { min-width: 740px; }
 }
 @media (max-width: 420px) {
     .profile-head button svg { display: none; }
-    .form-grid, #authorization .form-grid { grid-template-columns: 1fr; }
+    .form-grid, #authorization-view .form-grid { grid-template-columns: 1fr; }
 }
