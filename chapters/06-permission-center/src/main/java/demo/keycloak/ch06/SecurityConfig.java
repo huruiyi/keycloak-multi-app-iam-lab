@@ -1,6 +1,7 @@
 package demo.keycloak.ch06;
 
 import demo.keycloak.ch06.DemoApplication.Settings;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,6 +11,7 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.config.annotation.web.configurers.oauth2.client.OidcBackChannelLogoutHandler;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.oidc.session.InMemoryOidcSessionRegistry;
 import org.springframework.security.oauth2.client.oidc.session.OidcSessionRegistry;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -27,6 +29,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 @Configuration(proxyBeanMethods = false)
@@ -70,8 +73,19 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain browserSecurity(HttpSecurity http, ClientRegistrationRepository clients) {
         return http.authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/signed-out", "/app.css").permitAll()
                         .anyRequest().authenticated())
+                .exceptionHandling(errors -> errors.accessDeniedHandler((request, response, denied) -> {
+                    // 会话已结束时，旧页再次退出无需登录。换号后的旧表单仍须拒绝。
+                    if (denied instanceof CsrfException && "POST".equals(request.getMethod())
+                            && "/logout".equals(request.getServletPath())
+                            && SecurityContextHolder.getContext().getAuthentication() == null) {
+                        response.sendRedirect(request.getContextPath() + "/signed-out");
+                        return;
+                    }
+                    response.sendError(403);
+                }))
                 .oauth2Login(login -> login.authorizationEndpoint(endpoint ->
                         endpoint.authorizationRequestResolver(loginRequests(clients))))
                 // 仅接收权限中心撤销会话的通知。用户点击退出时只清理本应用会话。

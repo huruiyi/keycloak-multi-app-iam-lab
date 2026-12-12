@@ -8,6 +8,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 @Controller
@@ -25,17 +26,19 @@ class CenterController {
     String home(Authentication authentication, Model model) {
         model.addAttribute("title", settings.title());
         model.addAttribute("center", true);
-        model.addAttribute("view", me(authentication));
+        model.addAttribute("view", me(authentication, null));
         return "home";
     }
 
     @GetMapping("/api/me")
     @ResponseBody
-    View me(Authentication authentication) {
+    View me(Authentication authentication, @RequestParam(required = false) Long userId) {
         var context = directory.context(authentication.getName());
         var profile = context.profile();
-        return new View(profile.keycloakUserId(), profile.id(), profile.username(), profile.realName(),
+        var view = new View(profile.keycloakUserId(), profile.id(), profile.username(), profile.realName(),
                 context, null, 0, Access.EMPTY, null);
+        view.requirePageScope(userId, null, null);
+        return view;
     }
 
     @GetMapping("/signed-out")

@@ -54,9 +54,10 @@ class AppController {
     @GetMapping("/api/me")
     @ResponseBody
     View me(Authentication authentication, HttpSession session,
+            @RequestParam(required = false) Long userId,
             @RequestParam(required = false) Long tenantId, @RequestParam(required = false) Long orgId) {
         View view = view(authentication, session);
-        view.requirePageScope(tenantId, orgId);
+        view.requirePageScope(userId, tenantId, orgId);
         return view;
     }
 
@@ -85,9 +86,10 @@ class AppController {
     @GetMapping("/api/records")
     @ResponseBody
     List<BusinessRecord> records(Authentication authentication, HttpSession session,
+                                 @RequestParam(required = false) Long userId,
                                  @RequestParam(required = false) Long tenantId, @RequestParam(required = false) Long orgId) {
         View view = view(authentication, session);
-        view.requirePageScope(tenantId, orgId);
+        view.requirePageScope(userId, tenantId, orgId);
         return records(view);
     }
 
@@ -98,8 +100,10 @@ class AppController {
         if (!view.matchesTenant(tenantId) || view.orgId() != orgId) {
             return stalePage(redirect);
         }
-        business.approve(id, view.requiredTenantId(), view.orgId(), view.memberOrgs(), view.subject(),
+        boolean changed = business.approve(id, view.requiredTenantId(), view.orgId(), view.memberOrgs(), view.subject(),
                 view.access().require(Permissions.APPROVE));
+        redirect.addFlashAttribute("recordNotice", changed
+                ? "单据 #" + id + " 已通过审核。" : "单据 #" + id + " 已审核，无需重复操作。");
         return "redirect:/#records";
     }
 
@@ -144,7 +148,11 @@ class AppController {
         }
 
         // 页面参数只用于核对范围。直接访问 API 仍按当前会话和实际权限查询。
-        void requirePageScope(Long expectedTenant, Long expectedOrg) {
+        void requirePageScope(Long expectedUser, Long expectedTenant, Long expectedOrg) {
+            if (expectedUser != null && expectedUser != userId) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "登录账号已切换，原页面已过期。请返回应用，核对当前账号后再查看。");
+            }
             long currentTenant = activeTenant == null ? 0 : activeTenant.id();
             if ((expectedTenant != null && expectedTenant != currentTenant)
                     || (expectedOrg != null && expectedOrg != orgId)) {

@@ -71,7 +71,8 @@ function showView() {
     const dialog = document.querySelector('dialog[open]');
     if (dialog) {
         if (dialog.dataset.dirty && !window.confirm('切换页面会放弃尚未保存的内容，是否继续？')) {
-            history.replaceState(null, '', links.find(link => link.hasAttribute('aria-current')).hash);
+            history.pushState(null, '', links.find(link => link.hasAttribute('aria-current')).hash);
+            rememberSelection();
             return;
         }
         dialog.close('');
@@ -122,6 +123,7 @@ for (const form of managementForms) {
         } else {
             updateActions(form);
         }
+        rememberSelection();
     });
 }
 
@@ -132,11 +134,15 @@ search.addEventListener('input', () => {
     }
     if (!currentUser || currentUser.hidden) {
         selectUser(users.find(user => !user.hidden));
+        rememberSelection();
     }
 });
 
 for (const user of users) {
-    user.addEventListener('click', () => selectUser(user));
+    user.addEventListener('click', () => {
+        selectUser(user);
+        rememberSelection();
+    });
 }
 
 for (const button of document.querySelectorAll('[data-dialog]')) {
@@ -149,9 +155,9 @@ for (const button of document.querySelectorAll('[data-dialog]')) {
             form.elements.target.value = currentUser.dataset.subject;
         }
         if (dialog.id === 'edit-profile') {
-            form.elements.realName.value = button.dataset.name;
-            form.elements.email.value = button.dataset.email || '';
-            form.elements.phone.value = button.dataset.phone || '';
+            form.elements.realName.defaultValue = button.dataset.name;
+            form.elements.email.defaultValue = button.dataset.email || '';
+            form.elements.phone.defaultValue = button.dataset.phone || '';
         }
         if (dialog.id === 'reset-password') {
             dialog.querySelector('[data-username]').textContent = currentUser.querySelector('.identity span').textContent;
@@ -160,8 +166,27 @@ for (const button of document.querySelectorAll('[data-dialog]')) {
     });
 }
 
+function warnBeforeLeaving(event) {
+    event.preventDefault();
+    event.returnValue = true;
+}
+
 for (const dialog of document.querySelectorAll('dialog')) {
-    dialog.addEventListener('input', () => dialog.dataset.dirty = 'true');
+    function clearWarning() {
+        delete dialog.dataset.dirty;
+        window.removeEventListener('beforeunload', warnBeforeLeaving);
+    }
+    dialog.addEventListener('input', () => {
+        const fields = dialog.querySelectorAll('input:not([type=hidden])');
+        if (Array.from(fields).some(field => field.value !== field.defaultValue)) {
+            dialog.dataset.dirty = 'true';
+            window.addEventListener('beforeunload', warnBeforeLeaving);
+        } else {
+            clearWarning();
+        }
+    });
+    dialog.addEventListener('submit', clearWarning);
+    dialog.addEventListener('close', clearWarning);
 }
 
 for (const button of document.querySelectorAll('[data-close]')) {
@@ -202,16 +227,16 @@ for (const time of document.querySelectorAll('time')) {
 }
 
 // 历史记录只保存管理表单的选项值，不保存弹窗内的资料或密码。
-window.addEventListener('pagehide', () => {
+function rememberSelection() {
     const selection = {subject: currentUser?.dataset.subject};
     for (const form of managementForms) {
         const fields = Array.from(form.querySelectorAll('select'), select => [select.name, select.value]);
         selection[form.parentElement.id] = Object.fromEntries(fields);
     }
     history.replaceState({...history.state, selection}, '');
-});
+}
 
-function restoreSelection() {
+function restoreSelection(reload = false) {
     const saved = history.state?.selection;
     const subject = saved?.subject || document.querySelector('main').dataset.selected;
     const user = users.find(item => item.dataset.subject === subject);
@@ -223,7 +248,9 @@ function restoreSelection() {
         const values = saved[form.parentElement.id];
         if (!values || values.target !== subject) continue;
         for (const select of form.querySelectorAll('select')) {
-            select.value = values[select.name];
+            // 前进和后退可以还原完整表单，刷新后必须重新选择角色或操作范围。
+            const reset = reload && (select.name === 'role' || select.name === 'organization');
+            select.value = reset ? '' : values[select.name];
             select.dispatchEvent(new Event('change'));
             if (select.disabled || !select.value) break;
         }
@@ -231,12 +258,18 @@ function restoreSelection() {
     }
 }
 
-restoreSelection();
+const reloading = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+restoreSelection(reloading);
+rememberSelection();
+window.addEventListener('pagehide', rememberSelection);
 window.addEventListener('pageshow', event => {
     if (event.persisted) restoreSelection();
 });
 showView();
-window.addEventListener('hashchange', showView);
+window.addEventListener('hashchange', () => {
+    showView();
+    rememberSelection();
+});
 if (notice.textContent) {
     notify(notice.textContent);
 }

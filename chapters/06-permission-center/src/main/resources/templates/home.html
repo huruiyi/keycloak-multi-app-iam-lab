@@ -31,7 +31,7 @@
         </dl>
         <nav aria-label="账号与业务">
             <a th:each="menu : ${view.access.menus}" th:href="${menu.href}" th:text="${menu.label}"></a>
-            <a th:href="${center} ? @{/api/me} : @{/api/me(tenantId=${view.activeTenant?.id ?: 0},orgId=${view.orgId})}">身份与授权 JSON</a>
+            <a th:href="@{/api/me(userId=${view.userId},tenantId=${view.activeTenant?.id ?: 0},orgId=${view.orgId})}">身份与授权 JSON</a>
         </nav>
     </section>
     <div>
@@ -74,8 +74,9 @@
         <section class="card" id="records" th:if="${view.access.permissions.containsKey('records:read')}">
             <div class="heading">
                 <h2>业务单据</h2>
-                <a th:href="@{/api/records(tenantId=${view.activeTenant.id},orgId=${view.orgId})}">查看 JSON</a>
+                <a th:href="@{/api/records(userId=${view.userId},tenantId=${view.activeTenant.id},orgId=${view.orgId})}">查看 JSON</a>
             </div>
+            <p class="record-notice" role="status" th:if="${recordNotice}" th:text="${recordNotice}"></p>
             <p class="empty" th:if="${#lists.isEmpty(records)}">当前范围内没有单据。</p>
             <table th:unless="${#lists.isEmpty(records)}">
                 <thead><tr><th>名称</th><th>状态</th><th>操作</th></tr></thead>
