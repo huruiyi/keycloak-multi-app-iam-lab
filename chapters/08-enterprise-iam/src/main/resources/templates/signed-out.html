@@ -1,6 +1,25 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><link rel="stylesheet" href="/app.css"><title>已退出当前应用</title></head>
-<body class="middle"><main class="message"><img src="/mark.svg" width="44" alt="">
-<h1>已退出当前应用</h1><p>返回应用可沿用 Keycloak 登录状态。切换账号会重新打开登录页。</p>
-<a class="btn primary" href="/">返回应用</a> <a class="btn" href="/oauth2/authorization/keycloak?switchAccount=true">切换账号</a>
-<p>如果无法编辑账号，请点击用户名旁的圆箭头重新登录。</p></main></body></html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <title th:text="|已退出 ${title}|"></title>
+    <link rel="icon" href="/mark.svg">
+    <link rel="stylesheet" href="/app.css">
+</head>
+<body class="middle">
+<main class="message signed-out">
+    <img src="/mark.svg" width="44" height="44" alt="">
+    <h1 th:text="|已退出 ${title}|"></h1>
+    <p>再次进入需要重新登录。其他应用仍保持登录。</p>
+    <nav>
+        <a class="btn primary" href="/oauth2/authorization/keycloak?switchAccount=true">重新登录</a>
+        <a class="btn" th:href="${logoutUrl}">退出全部应用</a>
+    </nav>
+    <details>
+        <summary>如何切换账号？</summary>
+        <p>选择「重新登录」，在登录页点击用户名右侧的圆箭头，再输入其他账号。</p>
+        <p>如需退出本浏览器中的 ERP、OA 和权限中心，请选择「退出全部应用」并确认。</p>
+    </details>
+</main>
+</body>
+</html>

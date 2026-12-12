@@ -164,6 +164,15 @@ dialog::backdrop {background:#0a183d63}
 .middle {display:grid;min-height:100vh;place-items:center}
 .message {max-width:480px;padding:34px;margin:70px auto}
 .message h1,.message h2 {margin:16px 0 12px}
+body.middle {min-width:0}
+.signed-out {width:480px; margin:0; padding:38px}
+.signed-out h1 {margin:20px 0 8px}
+.signed-out p {margin:0}
+.signed-out nav {display:flex; gap:12px; margin:24px 0}
+.signed-out .btn {min-height:40px; padding-inline:20px}
+.signed-out details {border-top:1px solid var(--line); padding-top:16px; font-size:13px}
+.signed-out summary {cursor:pointer; color:var(--blue)}
+.signed-out details p {margin-top:8px}
 #rail .search {background:#ffffff10;border-color:#ffffff21;margin-bottom:16px;color:#acbcd3}
 #rail input {color:white}
 #rail summary .ic:last-child {margin-left:auto;width:14px}

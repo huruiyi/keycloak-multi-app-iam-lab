@@ -24,7 +24,11 @@ class PageController {
     }
 
     @GetMapping("/signed-out")
-    String signedOut(){return "signed-out";}
+    String signedOut(Model model) {
+        model.addAttribute("title", settings.title());
+        model.addAttribute("logoutUrl", settings.issuer() + "/protocol/openid-connect/logout");
+        return "signed-out";
+    }
 }
 
 @RestControllerAdvice

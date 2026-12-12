@@ -2,7 +2,9 @@ package demo.keycloak.ch08;
 
 import demo.keycloak.ch08.DemoApplication.Settings;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -29,8 +31,10 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
+import org.springframework.web.util.WebUtils;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
@@ -71,7 +75,10 @@ class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain browserSecurity(HttpSecurity http, ClientRegistrationRepository clients) {
+    SecurityFilterChain browserSecurity(HttpSecurity http, ClientRegistrationRepository clients, Settings settings) {
+        // localhost 不按端口隔离 Cookie。每个应用只记住自己的主动退出，不保存身份或令牌。
+        String reauthCookie = settings.sessionCookie() + "-reauth";
+        var onLogin = new SavedRequestAwareAuthenticationSuccessHandler();
         return http.authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/signed-out", "/app.css", "/mark.svg").permitAll()
@@ -86,11 +93,21 @@ class SecurityConfig {
                     }
                     response.sendError(403);
                 }))
-                .oauth2Login(login -> login.authorizationEndpoint(endpoint ->
-                        endpoint.authorizationRequestResolver(loginRequests(clients))))
+                .oauth2Login(login -> login
+                        .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(
+                                loginRequests(clients, reauthCookie)))
+                        .successHandler((request, response, authentication) -> {
+                            if (WebUtils.getCookie(request, reauthCookie) != null) {
+                                markReauthentication(request, response, reauthCookie, false);
+                            }
+                            onLogin.onAuthenticationSuccess(request, response, authentication);
+                        }))
                 // 接收 Keycloak 的后端登出通知。页面退出只清理本应用会话。
                 .oidcLogout(oidc -> oidc.backChannel(Customizer.withDefaults()))
                 .logout(config -> config.logoutSuccessHandler((request, response, authentication) -> {
+                    if (authentication != null) {
+                        markReauthentication(request, response, reauthCookie, true);
+                    }
                     String path = "true".equals(request.getParameter("switchAccount"))
                             ? "/oauth2/authorization/keycloak?switchAccount=true" : "/signed-out";
                     response.sendRedirect(request.getContextPath() + path);
@@ -98,22 +115,37 @@ class SecurityConfig {
                 .build();
     }
 
-    // 普通登录沿用 SSO，只有主动切换账号才要求 Keycloak 重新显示登录表单。
-    private OAuth2AuthorizationRequestResolver loginRequests(ClientRegistrationRepository clients) {
+    private void markReauthentication(HttpServletRequest request, HttpServletResponse response,
+                                      String name, boolean required) {
+        var cookie = new Cookie(name, required ? "1" : "");
+        cookie.setPath("/");
+        cookie.setHttpOnly(true);
+        cookie.setSecure(request.isSecure());
+        cookie.setAttribute("SameSite", "Lax");
+        cookie.setMaxAge(required ? -1 : 0);
+        response.addCookie(cookie);
+    }
+
+    // 首次进入仍支持单点登录。主动退出后即使关闭登录页、重新开标签，也要重新验证。
+    private OAuth2AuthorizationRequestResolver loginRequests(ClientRegistrationRepository clients, String cookie) {
         var normal = new DefaultOAuth2AuthorizationRequestResolver(clients);
-        var switchAccount = new DefaultOAuth2AuthorizationRequestResolver(clients);
-        switchAccount.setAuthorizationRequestCustomizer(builder ->
+        var reauthenticate = new DefaultOAuth2AuthorizationRequestResolver(clients);
+        reauthenticate.setAuthorizationRequestCustomizer(builder ->
                 builder.additionalParameters(params -> params.put("prompt", "login")));
         return new OAuth2AuthorizationRequestResolver() {
+            private OAuth2AuthorizationRequestResolver resolver(HttpServletRequest request) {
+                return WebUtils.getCookie(request, cookie) != null || "true".equals(request.getParameter("switchAccount"))
+                        ? reauthenticate : normal;
+            }
+
             @Override
             public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
-                return "true".equals(request.getParameter("switchAccount"))
-                        ? switchAccount.resolve(request) : normal.resolve(request);
+                return resolver(request).resolve(request);
             }
 
             @Override
             public OAuth2AuthorizationRequest resolve(HttpServletRequest request, String registrationId) {
-                return normal.resolve(request, registrationId);
+                return resolver(request).resolve(request, registrationId);
             }
         };
     }
