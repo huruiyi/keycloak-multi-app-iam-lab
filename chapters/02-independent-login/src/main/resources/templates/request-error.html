@@ -1,9 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head('请求失败')}"></head>
-<body>
-<h1 th:text="|请求失败 · ${status}|"></h1>
-<p th:text="${reason}"></p>
-<p><a th:href="@{/}">返回应用</a></p>
+<body class="centered">
+<main class="card message">
+    <span th:replace="~{layout :: mark}"></span>
+    <h1 th:text="|请求失败 · ${status}|"></h1>
+    <p th:text="${reason}"></p>
+    <p><a th:href="@{/}">返回应用</a></p>
+</main>
 </body>
 </html>

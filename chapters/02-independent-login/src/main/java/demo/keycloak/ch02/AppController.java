@@ -25,6 +25,13 @@ class AppController {
         this.permissions = permissions;
     }
 
+    @GetMapping("/login")
+    String login(Model model) {
+        model.addAttribute("title", settings.title());
+        model.addAttribute("seedUser", settings.seedUser());
+        return "login";
+    }
+
     @GetMapping("/")
     String home(Authentication authentication, Model model) {
         View view = view(authentication);
