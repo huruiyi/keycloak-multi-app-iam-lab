@@ -1,7 +1,5 @@
 package demo.keycloak.ch06;
 
-import java.util.Map;
-
 import demo.keycloak.ch06.DemoApplication.Settings;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,7 +11,6 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.config.annotation.web.configurers.oauth2.client.OidcBackChannelLogoutHandler;
 import org.springframework.security.oauth2.client.oidc.session.InMemoryOidcSessionRegistry;
 import org.springframework.security.oauth2.client.oidc.session.OidcSessionRegistry;
-import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
@@ -44,8 +41,6 @@ class SecurityConfig {
                 .jwkSetUri(settings.oidcEndpoint("certs"))
                 .userInfoUri(settings.oidcEndpoint("userinfo"))
                 .userNameAttributeName("sub")
-                .providerConfigurationMetadata(Map.of("end_session_endpoint",
-                        settings.issuer() + "/protocol/openid-connect/logout"))
                 .clientName("Keycloak")
                 .build();
         return new InMemoryClientRegistrationRepository(client);
@@ -69,15 +64,14 @@ class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain browserSecurity(HttpSecurity http, ClientRegistrationRepository clients) {
-        var logout = new OidcClientInitiatedLogoutSuccessHandler(clients);
-        logout.setPostLogoutRedirectUri("{baseUrl}/signed-out");
+    SecurityFilterChain browserSecurity(HttpSecurity http) {
         return http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/signed-out").permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(Customizer.withDefaults())
+                // 仅接收权限中心撤销会话的通知。用户点击退出时只清理本应用会话。
                 .oidcLogout(oidc -> oidc.backChannel(Customizer.withDefaults()))
-                .logout(config -> config.logoutSuccessHandler(logout))
+                .logout(config -> config.logoutSuccessUrl("/signed-out"))
                 .build();
     }
 

@@ -19,7 +19,10 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "http://localhost:18501/login/oauth2/code/keycloak"
-      ]
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:18501/"
+      }
     },
     {
       "clientId": "app-b",
@@ -32,7 +35,10 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "http://localhost:18502/login/oauth2/code/keycloak"
-      ]
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:18502/"
+      }
     }
   ],
   "users": [

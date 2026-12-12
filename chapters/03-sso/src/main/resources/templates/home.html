@@ -4,7 +4,7 @@
 <body>
 <header>
     <h1 th:text="${title}"></h1>
-    <form method="post" th:action="@{/logout}"><button type="submit">退出登录</button></form>
+    <form method="post" th:action="@{/logout}"><button type="submit">单点登出</button></form>
 </header>
 <section>
     <h2>当前账号</h2>
@@ -17,6 +17,12 @@
         <a th:if="${mappingAdmin}" th:href="@{/admin/accounts}">应用账号</a>
         <a th:href="@{/api/me}">身份与授权 JSON</a>
     </nav>
+</section>
+<section th:if="${peerUrl != null}">
+    <h2>单点登录与登出</h2>
+    <p>在新标签页打开另一个应用，确认两边的用户名和 OIDC sub 相同。</p>
+    <p>在任一页面点击「单点登出」，再刷新另一个页面，两个应用都需要重新登录。</p>
+    <a th:href="${peerUrl}" th:text="|打开 ${peerName}|" target="_blank" rel="noopener"></a>
 </section>
 </body>
 </html>

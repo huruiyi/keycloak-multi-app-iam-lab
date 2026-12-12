@@ -4,12 +4,14 @@
 
 ## 测试账号
 
+本章预置账号的初始密码与用户名相同，仅供本地学习。
+
 | 登录入口 | 用户名 | 初始密码 | 测试内容 |
 |:--|:--|:--|:--|
-| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | `zhangsan` | `Zhangsan123!` | 在 A 是采购管理员，在 B 是供应商普通用户 |
-| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | `lisi` | `LisiDemo123!` | 在 A 是采购普通用户，在 B 是供应商管理员 |
-| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | `iam-admin` | `IamDemo123!` | 在「应用账号」中管理当前应用的用户状态 |
-| [Keycloak 控制台](http://localhost:18400/ch04/admin/) | `admin` | `KeycloakAdmin123!` | 查看 `demo` Realm 的用户和客户端 |
+| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | `zhangsan` | `zhangsan` | 在 A 是采购管理员，在 B 是供应商普通用户 |
+| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | `lisi` | `lisi` | 在 A 是采购普通用户，在 B 是供应商管理员 |
+| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | `iam-admin` | `iam-admin` | 在「应用账号」中管理当前应用的用户状态 |
+| [Keycloak 控制台](http://localhost:18400/ch04/admin/) | `admin` | `admin` | 查看 `demo` Realm 的用户和客户端 |
 
 ## 测试步骤
 
@@ -17,7 +19,9 @@
 
 ### 禁用后切换账号或恢复访问
 
-在 403 页点击「退出并切换账号」→「重新登录」，即可换用其他账号。同一浏览器中本章两个应用会一起退出。若要保留当前会话，可另开隐私窗口，用 `iam-admin` 进入 [App A 的应用账号](http://localhost:18401/admin/accounts) 或 [App B 的应用账号](http://localhost:18402/admin/accounts)，在对应用户行点击「启用」。回到原窗口，点击「重试访问首页」。
+在 403 页点击「退出当前应用」→「切换账号」，在 Keycloak 确认退出后可换用其他账号。另一个应用保留原来的本地会话。若要保留当前会话，可另开隐私窗口，用 `iam-admin` 进入 [App A 的应用账号](http://localhost:18401/admin/accounts) 或 [App B 的应用账号](http://localhost:18402/admin/accounts)，在对应用户行点击「启用」。回到原窗口，点击「重试访问首页」。
+
+若点击「退出当前应用」后直接返回，Keycloak 会话有效时会自动登录原账号。
 
 ## 单独开发
 

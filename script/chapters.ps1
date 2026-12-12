@@ -6,7 +6,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$files = Get-ChildItem -Path (Join-Path $PSScriptRoot 'chapters/*/compose.yml') -File | Sort-Object FullName
+$repositoryRoot = Split-Path -Parent $PSScriptRoot
+$files = Get-ChildItem -Path (Join-Path $repositoryRoot 'chapters/*/compose.yml') -File | Sort-Object FullName
 if (!$files) { throw 'No chapter compose.yml files found.' }
 
 # Check the resolved Compose configuration before starting any projects.

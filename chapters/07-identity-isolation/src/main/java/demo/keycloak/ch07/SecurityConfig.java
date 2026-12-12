@@ -1,23 +1,16 @@
 package demo.keycloak.ch07;
 
-import java.util.Map;
-
 import demo.keycloak.ch07.DemoApplication.Settings;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.oauth2.client.OidcBackChannelLogoutHandler;
-import org.springframework.security.oauth2.client.oidc.session.InMemoryOidcSessionRegistry;
-import org.springframework.security.oauth2.client.oidc.session.OidcSessionRegistry;
-import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
@@ -37,40 +30,18 @@ class SecurityConfig {
                 .jwkSetUri(settings.oidcEndpoint("certs"))
                 .userInfoUri(settings.oidcEndpoint("userinfo"))
                 .userNameAttributeName("sub")
-                .providerConfigurationMetadata(Map.of("end_session_endpoint",
-                        settings.issuer() + "/protocol/openid-connect/logout"))
                 .clientName("Keycloak")
                 .build();
         return new InMemoryClientRegistrationRepository(client);
     }
 
     @Bean
-    OidcSessionRegistry oidcSessions() {
-        return new InMemoryOidcSessionRegistry();
-    }
-
-    @Bean
-    HttpSessionEventPublisher sessionEvents() {
-        return new HttpSessionEventPublisher();
-    }
-
-    @Bean
-    OidcBackChannelLogoutHandler backChannel(Settings settings, OidcSessionRegistry sessions) {
-        var handler = new OidcBackChannelLogoutHandler(sessions);
-        handler.setSessionCookieName(settings.sessionCookie());
-        return handler;
-    }
-
-    @Bean
-    SecurityFilterChain browserSecurity(HttpSecurity http, ClientRegistrationRepository clients) {
-        var logout = new OidcClientInitiatedLogoutSuccessHandler(clients);
-        logout.setPostLogoutRedirectUri("{baseUrl}/signed-out");
+    SecurityFilterChain browserSecurity(HttpSecurity http) {
         return http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/signed-out").permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(Customizer.withDefaults())
-                .oidcLogout(oidc -> oidc.backChannel(Customizer.withDefaults()))
-                .logout(config -> config.logoutSuccessHandler(logout))
+                .logout(config -> config.logoutSuccessUrl("/signed-out"))
                 .build();
     }
 }

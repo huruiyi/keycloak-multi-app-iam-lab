@@ -136,8 +136,8 @@ class LifecycleController {
                                  @RequestParam String password) {
         String actor = requireAdmin(authentication);
         managed(target, false);
-        if (password.length() < 10 || password.length() > 100) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "临时密码长度须为 10 到 100 个字符");
+        if (password.isBlank() || password.length() > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "临时密码不能为空，最多 100 个字符");
         }
         keycloak.resetPassword(target, password);
         audit(actor, target, "RESET_PASSWORD", "");

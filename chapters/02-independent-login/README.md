@@ -4,14 +4,16 @@
 
 ## 测试账号
 
+本章预置账号的初始密码与用户名相同，仅供本地学习。
+
 | 登录入口 | 用户名 | 初始密码 | 测试内容 |
 |:--|:--|:--|:--|
-| [App A](http://localhost:18201/) | `zhangsan` | `ProcureA123!` | 登录采购管理系统并审核单据 |
-| [App B](http://localhost:18202/) | `zhangsan` | `SupplierB123!` | 单独登录供应商管理系统，检查单据状态 |
+| [App A](http://localhost:18201/) | `zhangsan` | `zhangsan` | 登录采购管理系统并审核单据 |
+| [App B](http://localhost:18202/) | `zhangsan` | `zhangsan` | 单独登录供应商管理系统，检查单据状态 |
 
 ## 测试步骤
 
-用 `zhangsan` 登录 App A，再打开 App B，使用表中 App B 的密码单独登录。两套系统各有一个 PostgreSQL 数据库和会话。在 App A 通过一条审核后，检查 App B 的单据状态。
+用 `zhangsan` 登录 App A，再打开 App B，使用相同的用户名和密码再次登录。两套系统各有一个 PostgreSQL 数据库和会话。在 App A 通过一条审核后，检查 App B 的单据状态。退出 App A 后刷新 App B，确认 App B 仍保持登录。
 
 ## 单独开发
 

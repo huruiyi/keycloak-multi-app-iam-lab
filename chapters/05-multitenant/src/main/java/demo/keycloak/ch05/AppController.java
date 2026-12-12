@@ -46,6 +46,9 @@ class AppController {
     @GetMapping("/signed-out")
     String signedOut(Model model) {
         model.addAttribute("title", settings.title());
+        model.addAttribute("logoutUrl", settings.issuer() + "/protocol/openid-connect/logout");
+        model.addAttribute("clientId", settings.appCode());
+        model.addAttribute("returnUrl", settings.publicUrl() + "/");
         return "signed-out";
     }
 

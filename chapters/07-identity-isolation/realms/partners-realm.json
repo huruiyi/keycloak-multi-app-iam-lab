@@ -20,7 +20,10 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "http://localhost:18703/login/oauth2/code/keycloak"
-      ]
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:18703/"
+      }
     }
   ],
   "organizations": [

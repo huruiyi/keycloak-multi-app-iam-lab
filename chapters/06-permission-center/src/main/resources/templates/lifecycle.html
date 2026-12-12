@@ -28,7 +28,7 @@
             </form>
             <form class="row" method="post" th:action="@{/admin/password}">
                 <input type="hidden" name="target" th:value="${account.keycloakUserId}">
-                <label>临时密码 <input type="password" name="password" minlength="10" maxlength="100" required></label>
+                <label>临时密码 <input type="password" name="password" maxlength="100" required></label>
                 <button type="submit">重置密码</button>
             </form>
             <form class="row" method="post" th:action="@{/admin/sessions}">

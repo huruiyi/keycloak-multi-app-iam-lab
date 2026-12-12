@@ -4,18 +4,22 @@
 
 ## 测试账号
 
+本章预置账号的初始密码与用户名相同，仅供本地学习。
+
 | 登录入口 | 用户名 | 初始密码 | 测试内容 |
 |:--|:--|:--|:--|
-| [北辰科技](http://localhost:18701/) | `staff` | `AcmeDemo123!` | 登录北辰的 `acme` Realm |
-| [海岳集团](http://localhost:18702/) | `staff` | `BetaDemo123!` | 登录海岳的 `beta` Realm，对比同名用户的 `subject` |
-| [北辰科技](http://localhost:18701/) → 北辰企业身份提供商 | `corporate` | `AcmeIdp123!` | 先在北辰登录页选择企业身份提供商，再输入账号密码 |
-| [合作伙伴门户](http://localhost:18703/) | `zhangsan` | `Zhangsan123!` | 查看北辰科技的组织声明 |
-| [合作伙伴门户](http://localhost:18703/) | `lisi` | `LisiDemo123!` | 查看海岳集团的组织声明 |
-| [Keycloak 控制台](http://localhost:18700/ch07/admin/) | `admin` | `KeycloakAdmin123!` | 查看各企业的 Realm 和 `partners` 中的组织 |
+| [北辰科技](http://localhost:18701/) | `staff` | `staff` | 登录北辰的 `acme` Realm |
+| [海岳集团](http://localhost:18702/) | `staff` | `staff` | 登录海岳的 `beta` Realm，对比同名用户的 `subject` |
+| [北辰科技](http://localhost:18701/) → 北辰企业身份提供商 | `corporate` | `corporate` | 先在北辰登录页选择企业身份提供商，再输入账号密码 |
+| [合作伙伴门户](http://localhost:18703/) | `zhangsan` | `zhangsan` | 查看北辰科技的组织声明 |
+| [合作伙伴门户](http://localhost:18703/) | `lisi` | `lisi` | 查看海岳集团的组织声明 |
+| [Keycloak 控制台](http://localhost:18700/ch07/admin/) | `admin` | `admin` | 查看各企业的 Realm 和 `partners` 中的组织 |
 
 ## 测试步骤
 
-用两组 `staff` 账号分别登录北辰和海岳，比较 `/api/me` 的 `subject`。退出北辰后，在北辰登录页选择「北辰企业身份提供商」，用 `corporate` 登录。再用 `zhangsan` 和 `lisi` 分别登录合作伙伴门户，比较页面中的组织声明。
+用两组 `staff` 账号分别登录北辰和海岳，比较 `/api/me` 的 `subject`。在北辰点击「退出当前应用」→「切换账号」，确认退出后，在北辰登录页选择「北辰企业身份提供商」，用 `corporate` 登录。再用普通窗口和隐私窗口分别以 `zhangsan` 和 `lisi` 登录合作伙伴门户，比较页面中的组织声明。
+
+「退出当前应用」只结束本地会话。返回应用时，Keycloak 会话有效就会自动登录。需要改用其他账号时，点击「切换账号」并在 Keycloak 确认退出。
 
 ## 单独开发
 

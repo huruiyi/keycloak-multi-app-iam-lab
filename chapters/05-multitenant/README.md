@@ -4,16 +4,20 @@
 
 ## 测试账号
 
+本章预置账号的初始密码与用户名相同，仅供本地学习。
+
 | 登录入口 | 用户名 | 初始密码 | 测试内容 |
 |:--|:--|:--|:--|
-| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | `zhangsan` | `Zhangsan123!` | 切换北辰科技和海岳集团，比较可审核的单据 |
-| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | `lisi` | `LisiDemo123!` | 以普通用户身份访问北辰科技和远山商贸 |
-| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | `iam-admin` | `IamDemo123!` | 未分配租户，登录后可看到「当前账号没有可用租户」 |
-| [Keycloak 控制台](http://localhost:18500/ch05/admin/) | `admin` | `KeycloakAdmin123!` | 查看 `demo` Realm 的用户和客户端 |
+| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | `zhangsan` | `zhangsan` | 切换北辰科技和海岳集团，比较可审核的单据 |
+| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | `lisi` | `lisi` | 以普通用户身份访问北辰科技和远山商贸 |
+| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | `iam-admin` | `iam-admin` | 未分配租户，登录后可看到「当前账号没有可用租户」 |
+| [Keycloak 控制台](http://localhost:18500/ch05/admin/) | `admin` | `admin` | 查看 `demo` Realm 的用户和客户端 |
 
 ## 测试步骤
 
 用 `zhangsan` 登录 App A，选择北辰科技，再选择研发部或财务部。切换到海岳集团后，只有所属组织的单据可见。用同一账号访问 App B，比较海岳集团下的审核范围。切换到 `lisi` 后，还可以访问远山商贸。两个应用只读访问 `directory` 用户中心，独立维护业务数据和授权。
+
+「退出当前应用」只结束本地会话。返回应用时，Keycloak 会话有效就会自动登录。需要改用其他账号时，点击「切换账号」并在 Keycloak 确认退出。
 
 ## 单独开发
 

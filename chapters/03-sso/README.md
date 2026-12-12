@@ -1,19 +1,27 @@
-# 第 03 章 · OIDC 单点登录、用户映射、单点注销
+# 第 03 章 · OIDC 单点登录、用户映射、单点登出
 
 在本目录运行 `docker compose up --build -d`。首次启动会初始化 PostgreSQL 并导入本章 Keycloak Realm。查看启动日志用 `docker compose logs -f`，停止用 `docker compose down`。
 
 ## 测试账号
 
+本章预置账号的初始密码与用户名相同，仅供本地学习。
+
 | 登录入口 | 用户名 | 初始密码 | 测试内容 |
 |:--|:--|:--|:--|
-| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | `zhangsan` | `Zhangsan123!` | 登录 A 后直接访问 B，退出后检查两边的会话 |
-| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | `lisi` | `LisiDemo123!` | 换成李四登录，对比两个应用中同一用户的 `subject` |
-| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | `iam-admin` | `IamDemo123!` | 在「应用账号」中启用或停用已映射的用户 |
-| [Keycloak 控制台](http://localhost:18300/ch03/admin/) | `admin` | `KeycloakAdmin123!` | 查看 `demo` Realm 的用户和客户端 |
+| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | `zhangsan` | `zhangsan` | 登录 A 后直接访问 B，退出后检查两边的会话 |
+| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | `lisi` | `lisi` | 换成李四登录，对比两个应用中同一用户的 `subject` |
+| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | `iam-admin` | `iam-admin` | 在「应用账号」中启用或停用已映射的用户 |
+| [Keycloak 控制台](http://localhost:18300/ch03/admin/) | `admin` | `admin` | 查看 `demo` Realm 的用户和客户端 |
 
 ## 测试步骤
 
-用 `zhangsan` 登录 App A，再打开 App B。两个应用的 `/api/me` 应返回相同的 `subject`。退出后重新访问两个应用，确认都需要登录。也可在 Keycloak 登录页注册用户，首次访问应用后用 `iam-admin` 在「应用账号」中管理该用户。
+### 单点登录与单点登出（SLO）
+
+1. 用 `lisi` / `lisi` 登录 App A，点击「打开 App B」。新标签页直接进入 App B。两个应用的 `/api/me` 应返回相同的 `subject`。
+2. 在 App B 点击「单点登出」。Keycloak 结束当前 SSO 会话，并通过后端通知让 App A 的对应会话失效。
+3. 刷新 App A，确认再次出现登录页。交换 A、B 的操作顺序也可以验证。其他章节保持各自的登录状态。
+
+也可在 Keycloak 登录页注册用户，首次访问应用后用 `iam-admin` 在「应用账号」中管理该用户。
 
 ### 禁用后切换账号或恢复访问
 

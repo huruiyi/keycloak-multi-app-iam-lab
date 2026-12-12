@@ -31,6 +31,8 @@ class AppController {
     String home(Authentication authentication, Model model) {
         View view = view(authentication);
         model.addAttribute("title", settings.title());
+        model.addAttribute("peerUrl", settings.peerUrl());
+        model.addAttribute("peerName", settings.appCode().equals("app-a") ? "App B" : "App A");
         model.addAttribute("view", view);
         model.addAttribute("mappingAdmin", hasMappingAdmin(authentication));
         return "home";
