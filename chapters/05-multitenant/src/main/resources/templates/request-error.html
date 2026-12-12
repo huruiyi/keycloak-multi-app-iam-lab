@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head('请求失败')}"></head>
-<body>
-<h1 th:text="|请求失败 · ${status}|"></h1>
-<p th:text="${reason}"></p>
-<nav>
-    <form th:if="${status == 401 or status == 403}" method="post" th:action="@{/logout}">
-        <button type="submit">退出当前应用</button>
-    </form>
-    <a th:href="@{/}">返回应用</a>
-</nav>
+<body class="centered">
+<main class="card message">
+    <span th:replace="~{layout :: mark}"></span>
+    <h1 th:text="|请求失败 · ${status}|"></h1>
+    <p th:text="${reason}"></p>
+    <nav>
+        <form th:if="${status == 401 or status == 403}" method="post" th:action="@{/logout}">
+            <button class="primary" type="submit">退出当前应用</button>
+        </form>
+        <a th:href="@{/}">返回应用</a>
+    </nav>
+</main>
 </body>
 </html>

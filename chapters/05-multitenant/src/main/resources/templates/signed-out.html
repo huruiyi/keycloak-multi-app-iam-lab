@@ -1,13 +1,16 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${title})}"></head>
-<body>
-<h1>已退出当前应用</h1>
-<p>Keycloak 会话仍有效时，返回应用会自动登录原账号。</p>
-<nav>
-    <a th:href="@{/}">返回应用</a>
-    <a th:href="@{${logoutUrl}(client_id=${clientId},post_logout_redirect_uri=${returnUrl})}">切换账号</a>
-</nav>
-<p>选择「切换账号」后，在 Keycloak 确认退出，再输入新账号。其他应用仍保留各自的本地会话。</p>
+<body class="centered">
+<main class="card message">
+    <span th:replace="~{layout :: mark}"></span>
+    <h1>已退出当前应用</h1>
+    <p>Keycloak 会话仍有效时，返回应用会自动登录原账号。</p>
+    <nav>
+        <a class="button primary" th:href="@{/}">返回应用</a>
+        <a th:href="@{${logoutUrl}(client_id=${clientId},post_logout_redirect_uri=${returnUrl})}">切换账号</a>
+    </nav>
+    <p>选择「切换账号」后，在 Keycloak 确认退出，再输入新账号。其他应用仍保留各自的本地会话。</p>
+</main>
 </body>
 </html>
