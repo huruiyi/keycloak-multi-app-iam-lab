@@ -2,23 +2,46 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${title})}"></head>
 <body>
-<header>
-    <h1 th:text="${title}"></h1>
-    <form method="post" th:action="@{/logout}"><button type="submit">退出当前应用</button></form>
+<header class="topbar">
+    <div class="container bar">
+        <h1 class="brand"><span th:replace="~{layout :: mark}"></span><span th:text="${title}"></span></h1>
+        <form method="post" th:action="@{/logout}"><button type="submit">退出当前应用</button></form>
+    </div>
 </header>
-<section>
-    <h2>当前账号</h2>
-    <dl>
-        <dt>用户</dt><dd th:text="| ${view.realName}（${view.username}）|"></dd>
-        <dt>OIDC sub</dt><dd><code th:text="${view.subject}"></code></dd>
-        <dt>业务用户 ID</dt><dd th:text="${view.userId}"></dd>
-        <th:block th:if="${view.keycloakOrganizations != null}">
-            <dt>Keycloak Organizations</dt><dd><code th:text="${view.keycloakOrganizations}"></code></dd>
-        </th:block>
-    </dl>
-    <nav>
-        <a th:href="@{/api/me}">身份与授权 JSON</a>
-    </nav>
-</section>
+<main class="container dashboard">
+    <section class="card panel account">
+        <h2>当前账号</h2>
+        <div class="person">
+            <span class="initial" aria-hidden="true" th:text="${#strings.substring(view.username, 0, 1)}"></span>
+            <div>
+                <strong th:text="${view.realName}"></strong>
+                <p th:if="${view.realName != view.username}" th:text="${view.username}"></p>
+            </div>
+        </div>
+        <dl>
+            <div><dt>OIDC sub</dt><dd><code th:text="${view.subject}"></code></dd></div>
+            <div><dt>业务用户 ID</dt><dd th:text="${view.userId}"></dd></div>
+        </dl>
+        <nav aria-label="账号与业务">
+            <a th:href="@{/api/me}">身份与授权 JSON</a>
+        </nav>
+    </section>
+    <div>
+        <section class="card panel">
+            <h2>身份来源</h2>
+            <dl class="realm">
+                <div><dt>Keycloak Realm</dt><dd><span class="role" th:text="${realm}"></span></dd></div>
+                <div><dt>客户端</dt><dd><code th:text="${appCode}"></code></dd></div>
+                <div class="wide"><dt>签发者</dt><dd><code th:text="${issuer}"></code></dd></div>
+                <div class="wide" th:if="${view.keycloakOrganizations != null}">
+                    <dt>Keycloak Organizations</dt>
+                    <dd class="actions">
+                        <span class="role" th:each="organization : ${view.keycloakOrganizations}" th:text="${organization}"></span>
+                    </dd>
+                </div>
+            </dl>
+        </section>
+    </div>
+</main>
 </body>
 </html>

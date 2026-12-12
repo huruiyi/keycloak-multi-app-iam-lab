@@ -27,6 +27,9 @@ class AppController {
         View view = view(authentication);
         model.addAttribute("title", settings.title());
         model.addAttribute("view", view);
+        model.addAttribute("realm", settings.realm());
+        model.addAttribute("appCode", settings.appCode());
+        model.addAttribute("issuer", settings.issuer());
         return "home";
     }
 

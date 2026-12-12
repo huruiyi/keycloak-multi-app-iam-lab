@@ -38,7 +38,7 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain browserSecurity(HttpSecurity http) {
         return http.authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/signed-out").permitAll()
+                        .requestMatchers("/signed-out", "/app.css").permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(Customizer.withDefaults())
                 .logout(config -> config.logoutSuccessUrl("/signed-out"))
