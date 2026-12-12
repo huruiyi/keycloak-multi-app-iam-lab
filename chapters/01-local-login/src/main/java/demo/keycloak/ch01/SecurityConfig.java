@@ -4,7 +4,6 @@ import demo.keycloak.ch01.DemoApplication.Settings;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -18,8 +17,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class SecurityConfig {
     @Bean
     SecurityFilterChain localSecurity(HttpSecurity http) {
-        return http.authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
-                .formLogin(Customizer.withDefaults())
+        return http.authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/login", "/app.css").permitAll()
+                        .anyRequest().authenticated())
+                .formLogin(login -> login.loginPage("/login"))
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout"))
                 .build();
     }

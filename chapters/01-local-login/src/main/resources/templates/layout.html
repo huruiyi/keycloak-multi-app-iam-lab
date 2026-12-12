@@ -4,26 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${title}">身份认证示例</title>
-    <style>
-        :root { font: 16px/1.6 system-ui, sans-serif; color: #18283c; background: #f2f5f8; }
-        body { max-width: 1000px; padding: 2rem 1.25rem; margin: auto; }
-        h1, h2, h3 { line-height: 1.25; }
-        h1 { margin: 0; }
-        p { margin: .6rem 0; }
-        section { background: white; border: 1px solid #d8e0e8; border-radius: .65rem; padding: 1.25rem; margin: 1rem 0; overflow: auto; }
-        section h2 { margin: 0 0 .75rem; }
-        header, form.row, nav { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-        header { justify-content: space-between; }
-        label { display: inline-flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
-        input, select, button { font: inherit; border: 1px solid #8798a9; border-radius: .35rem; padding: .25rem .55rem; }
-        button { background: #124b70; border-color: #124b70; color: white; cursor: pointer; }
-        a { color: #065581; }
-        code { overflow-wrap: anywhere; }
-        table { border-collapse: collapse; width: 100%; }
-        td, th { text-align: left; padding: .55rem; border-bottom: 1px solid #dee5eb; vertical-align: top; }
-        dt { font-weight: 700; }
-        dd { margin: 0 0 .55rem; }
-    </style>
+    <link rel="stylesheet" th:href="@{/app.css}">
 </head>
-<body></body>
+<body>
+<span class="mark" th:fragment="mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24">
+        <path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Z"/>
+        <circle cx="12" cy="10" r="1.6" fill="currentColor"/><path d="M12 12v3"/>
+    </svg>
+</span>
+</body>
 </html>
