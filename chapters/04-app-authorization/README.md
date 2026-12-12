@@ -29,6 +29,12 @@
 
 若点击「退出当前应用」后直接返回，Keycloak 会话有效时会自动登录原账号。
 
+### 多标签页下的审核与退出
+
+在两个标签页打开同一张待审核单据，先后点击「通过审核」。只有首次审核会改变状态，另一个页面提示「已审核，无需重复操作」。
+
+在同一应用的两个标签页先后退出，第二次会直接回到退出页。如果另一标签页已重新登录，旧页面的退出请求会被拒绝，新的登录仍然有效。
+
 ## 单独开发
 
 用 JDK 21 和 Maven 打开本目录的 [pom.xml](pom.xml)。[应用源码](src/main/java/demo/keycloak/ch04/) 和 [页面、配置与 SQL](src/main/resources/) 都在本章内。运行 `mvn clean verify` 可生成 `target/chapter-04-app-authorization-1.0.0.jar`。修改后再次执行 `docker compose up --build -d` 即可运行本章的新版本。

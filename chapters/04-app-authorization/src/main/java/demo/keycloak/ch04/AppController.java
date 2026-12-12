@@ -64,9 +64,11 @@ class AppController {
     }
 
     @PostMapping("/records/{id}/approve")
-    String approve(@PathVariable long id, Authentication authentication) {
+    String approve(@PathVariable long id, Authentication authentication, RedirectAttributes redirect) {
         View view = view(authentication);
-        business.approve(id, view.subject(), view.access().require(Permissions.APPROVE));
+        boolean changed = business.approve(id, view.subject(), view.access().require(Permissions.APPROVE));
+        redirect.addFlashAttribute("recordNotice", changed
+                ? "单据 #" + id + " 已通过审核。" : "单据 #" + id + " 已审核，无需重复操作。");
         return "redirect:/#records";
     }
 

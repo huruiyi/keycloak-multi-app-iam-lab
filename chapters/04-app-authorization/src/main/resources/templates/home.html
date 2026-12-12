@@ -38,6 +38,7 @@
     <div>
         <section class="card" id="records" th:if="${view.access.permissions.containsKey('records:read')}">
             <div class="heading"><h2>业务单据</h2><a th:href="@{/api/records}">查看 JSON</a></div>
+            <p class="record-notice" role="status" th:if="${recordNotice}" th:text="${recordNotice}"></p>
             <p class="empty" th:if="${#lists.isEmpty(records)}">当前范围内没有单据。</p>
             <table th:unless="${#lists.isEmpty(records)}">
                 <thead><tr><th>名称</th><th>状态</th><th>操作</th></tr></thead>
