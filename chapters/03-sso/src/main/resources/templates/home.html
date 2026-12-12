@@ -2,27 +2,40 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head(${title})}"></head>
 <body>
-<header>
-    <h1 th:text="${title}"></h1>
-    <form method="post" th:action="@{/logout}"><button type="submit">单点登出</button></form>
+<header class="topbar">
+    <div class="container bar">
+        <h1 class="brand"><span th:replace="~{layout :: mark}"></span><span th:text="${title}"></span></h1>
+        <form method="post" th:action="@{/logout}"><button type="submit">单点登出</button></form>
+    </div>
 </header>
-<section>
-    <h2>当前账号</h2>
-    <dl>
-        <dt>用户</dt><dd th:text="| ${view.realName}（${view.username}）|"></dd>
-        <dt>OIDC sub</dt><dd><code th:text="${view.subject}"></code></dd>
-        <dt>业务用户 ID</dt><dd th:text="${view.userId}"></dd>
-    </dl>
-    <nav>
-        <a th:if="${mappingAdmin}" th:href="@{/admin/accounts}">应用账号</a>
-        <a th:href="@{/api/me}">身份与授权 JSON</a>
-    </nav>
-</section>
-<section th:if="${peerUrl != null}">
-    <h2>单点登录与登出</h2>
-    <p>在新标签页打开另一个应用，确认两边的用户名和 OIDC sub 相同。</p>
-    <p>在任一页面点击「单点登出」，再刷新另一个页面，两个应用都需要重新登录。</p>
-    <a th:href="${peerUrl}" th:text="|打开 ${peerName}|" target="_blank" rel="noopener"></a>
-</section>
+<main class="container dashboard">
+    <section class="card panel account">
+        <h2>当前账号</h2>
+        <div class="person">
+            <span class="initial" aria-hidden="true" th:text="${#strings.substring(view.username, 0, 1)}"></span>
+            <div>
+                <strong th:text="${view.realName}"></strong>
+                <p th:if="${view.realName != view.username}" th:text="${view.username}"></p>
+            </div>
+        </div>
+        <dl>
+            <div><dt>OIDC sub</dt><dd><code th:text="${view.subject}"></code></dd></div>
+            <div><dt>业务用户 ID</dt><dd th:text="${view.userId}"></dd></div>
+        </dl>
+        <nav aria-label="账号与业务">
+            <a th:if="${mappingAdmin}" th:href="@{/admin/accounts}">应用账号</a>
+            <a th:href="@{/api/me}">身份与授权 JSON</a>
+        </nav>
+    </section>
+    <div>
+        <section class="card panel sso" th:if="${peerUrl != null}">
+            <h2>单点登录与登出</h2>
+            <div class="flow"><span>App A</span><strong>Keycloak</strong><span>App B</span></div>
+            <p>在新标签页打开另一个应用，核对两边的用户名和 OIDC sub。</p>
+            <p>在任一应用点击「单点登出」，再刷新另一页，两个应用都需要重新登录。</p>
+            <a class="button primary" th:href="${peerUrl}" th:text="|打开 ${peerName}|" target="_blank" rel="noopener"></a>
+        </section>
+    </div>
+</main>
 </body>
 </html>

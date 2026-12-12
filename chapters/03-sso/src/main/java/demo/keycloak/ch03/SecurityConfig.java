@@ -64,7 +64,7 @@ class SecurityConfig {
         var logout = new OidcClientInitiatedLogoutSuccessHandler(clients);
         logout.setPostLogoutRedirectUri("{baseUrl}/signed-out");
         return http.authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/signed-out").permitAll()
+                        .requestMatchers("/signed-out", "/app.css").permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(Customizer.withDefaults())
                 .oidcLogout(oidc -> oidc.backChannel(Customizer.withDefaults()))
