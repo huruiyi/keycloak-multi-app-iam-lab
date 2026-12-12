@@ -10,4 +10,6 @@ if (grantForm) {
     });
     role.addEventListener('change', updateGrant);
     updateGrant();
+    // 前进或后退时，浏览器可能在 pageshow 之后恢复选项，并且不触发 change。
+    window.addEventListener('pageshow', () => requestAnimationFrame(updateGrant));
 }

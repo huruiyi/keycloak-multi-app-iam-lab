@@ -23,8 +23,9 @@
             <div><dt>业务用户 ID</dt><dd th:text="${view.userId}"></dd></div>
         </dl>
         <nav aria-label="账号与业务">
-            <a th:each="menu : ${view.access.menus}" th:href="${menu.href}" th:text="${menu.label}"></a>
-            <a th:href="@{/api/me}">身份与授权 JSON</a>
+            <a th:each="menu : ${view.access.menus}" th:text="${menu.label}"
+               th:href="${menu.permission == 'roles:manage'} ? @{/admin/roles(tenantId=${view.activeTenant.id})} : ${menu.href}"></a>
+            <a th:href="@{/api/me(tenantId=${view.activeTenant?.id ?: 0},orgId=${view.orgId})}">身份与授权 JSON</a>
         </nav>
     </section>
     <div>
@@ -32,7 +33,7 @@
             <h2>租户与组织</h2>
             <p class="context-notice" role="status" th:if="${contextNotice}" th:text="${contextNotice}"></p>
             <p th:if="${#lists.isEmpty(view.directory.tenants)}">当前账号没有可用租户。</p>
-            <form class="row" method="post" th:action="@{/tenant}" th:unless="${#lists.isEmpty(view.directory.tenants)}">
+            <form class="row" method="post" autocomplete="off" th:action="@{/tenant}" th:unless="${#lists.isEmpty(view.directory.tenants)}">
                 <label>当前租户
                     <select name="tenantId" required>
                         <option th:if="${view.activeTenant == null}" value="">请选择租户</option>
@@ -42,7 +43,7 @@
                 </label>
                 <button type="submit" class="primary">切换租户</button>
             </form>
-            <form class="row" method="post" th:action="@{/organization}" th:if="${view.activeTenant != null}">
+            <form class="row" method="post" autocomplete="off" th:action="@{/organization}" th:if="${view.activeTenant != null}">
                 <input type="hidden" name="tenantId" th:value="${view.activeTenant.id}">
                 <label>组织筛选
                     <select name="orgId">
@@ -73,7 +74,10 @@
                th:text="|当前仅显示授权范围内「${org.name}」的单据。选择「全部已授权数据」可取消筛选。|"></p>
         </section>
         <section class="card" id="records" th:if="${view.access.permissions.containsKey('records:read')}">
-            <div class="heading"><h2>业务单据</h2><a th:href="@{/api/records}">查看 JSON</a></div>
+            <div class="heading">
+                <h2>业务单据</h2>
+                <a th:href="@{/api/records(tenantId=${view.activeTenant.id},orgId=${view.orgId})}">查看 JSON</a>
+            </div>
             <p class="empty" th:if="${#lists.isEmpty(records)}">当前范围内没有单据。</p>
             <table th:unless="${#lists.isEmpty(records)}">
                 <thead><tr><th>名称</th><th>状态</th><th>操作</th></tr></thead>
