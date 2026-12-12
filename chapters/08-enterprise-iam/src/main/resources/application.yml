@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: chapter-08-enterprise-iam
+  datasource:
+    hikari:
+      maximum-pool-size: 6
+  data:
+    redis:
+      timeout: 800ms
+      connect-timeout: 800ms
+  flyway:
+    locations: classpath:db/business
+    placeholders:
+      app: ${demo.app-code}
+server:
+  servlet:
+    session:
+      cookie:
+        name: ${demo.session-cookie}
+        same-site: lax
+demo:
+  app-code: erp
+  session-cookie: ch08-${demo.app-code}-session
+  title: ERP
+---
+spring:
+  config:
+    activate:
+      on-profile: center
+  flyway:
+    locations: classpath:db/center

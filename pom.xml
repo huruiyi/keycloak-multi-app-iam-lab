@@ -13,5 +13,6 @@
         <module>chapters/05-multitenant</module>
         <module>chapters/06-permission-center</module>
         <module>chapters/07-identity-isolation</module>
+        <module>chapters/08-enterprise-iam</module>
     </modules>
 </project>

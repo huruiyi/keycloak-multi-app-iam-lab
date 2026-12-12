@@ -1,10 +1,10 @@
-# Spring Boot + Keycloak 七章实战
+# Spring Boot + Keycloak 八章实战
 
-每章都是独立的 Spring Boot **4.2.0** 项目，使用 Java 21、PostgreSQL **18** 和 Docker Compose。第 03 至 07 章使用 Keycloak **26.8.2**。各章拥有独立的项目名、端口、网络、数据卷和浏览器会话。
+每章都是独立的 Spring Boot **4.2.0** 项目，使用 Java 21、PostgreSQL **18** 和 Docker Compose。第 03 至 08 章使用 Keycloak **26.8.2**。各章拥有独立的项目名、端口、网络、数据卷和浏览器会话。
 
 **本地学习账号的初始密码与用户名相同。** 例如，李四的用户名和密码都填 `lisi`，第 03 章的应用账号管理员都填 `iam-admin`，Keycloak 控制台都填 `admin`。
 
-## 同时启动和测试七章
+## 同时启动和测试八章
 
 在仓库根目录用 PowerShell 5.1 或更高版本运行 [script/chapters.ps1](script/chapters.ps1)。
 
@@ -12,16 +12,16 @@
 .\script\chapters.ps1 up
 ```
 
-脚本先检查宿主机端口、Compose 项目名、网络、数据卷、应用 Cookie 名和 Keycloak 路径是否重复，再并行构建并启动七章。每个应用的登录入口和会话 Cookie 验证成功后会输出一行 `OK`，共 15 行。第 03 至 07 章还会校验登录跳转是否到达本章的 Keycloak Realm。
+脚本先检查宿主机端口、Compose 项目名、网络、数据卷、应用 Cookie 名和 Keycloak 路径是否重复，再并行构建并启动八章。每个应用的登录入口和会话 Cookie 验证成功后会输出一行 `OK`，共 18 行。第 03 至 08 章还会校验登录跳转是否到达本章的 Keycloak Realm。
 
 | 常用操作 | 在仓库根目录执行 |
 |:--|:--|
 | 再次检查所有登录入口 | `.\script\chapters.ps1 test` |
 | 查看各章运行状态 | `docker compose ls` |
 | 单独停止第 03 章 | `docker compose -f chapters/03-sso/compose.yml down` |
-| 停止全部七章并保留数据 | `.\script\chapters.ps1 down` |
+| 停止全部八章并保留数据 | `.\script\chapters.ps1 down` |
 
-宿主机共使用 20 个端口。第 01 章使用 `18101`，第 02 章使用 `18201`、`18202`，第 03 至 07 章分别使用 `18300–18302`、`18400–18402`、`18500–18502`、`18600–18603`、`18700–18703`。各章的 PostgreSQL 只在本章 Docker 网络内监听 `5432`。应用通过独立的宿主机端口映射到各自容器的 `8080`。
+宿主机共使用 24 个端口。第 01 章使用 `18101`，第 02 章使用 `18201`、`18202`，第 03 至 08 章分别使用 `18300–18302`、`18400–18402`、`18500–18502`、`18600–18603`、`18700–18703`、`18800–18803`。各章的 PostgreSQL 只在本章 Docker 网络内监听 `5432`。应用通过独立的宿主机端口映射到各自容器的 `8080`。
 
 ## 在第 03 章演示单点登出（SLO）
 
@@ -34,6 +34,7 @@
 | 01、02 | 只结束当前应用的表单登录会话。 |
 | 03 | 结束本章当前浏览器的 Keycloak 会话。Keycloak 通过后端通知让 App A 和 App B 的对应会话一起失效。 |
 | 04、05、07 | 只退出当前应用。返回应用时可通过 Keycloak 自动登录，选择「切换账号」并确认后可重新输入账号。 |
+| 08 | 只退出当前应用。「切换账号」会重新打开 Keycloak 登录页。 |
 | 06 | 只退出当前应用。管理员可在权限中心单独执行「清除 SSO 会话」，撤销指定用户的会话。 |
 
 可在同一浏览器中用李四登录 [第 03 章 App A](http://localhost:18301/)，再用张三登录 [第 04 章 App A](http://localhost:18401/)。从 [第 03 章 App B](http://localhost:18302/) 退出后，刷新第 03 章 App A 会回到登录页，打开 [第 04 章 App B](http://localhost:18402/) 仍会以张三的身份进入。演示账号见下方「逐章操作」。
@@ -52,7 +53,7 @@ docker compose ps
 
 Docker 会在章内构建应用并启动依赖。容器进入 `running` 后，Spring Boot 还需要几秒钟启动。可用 `docker compose logs -f app-a app-b` 查看两个应用的 `Started DemoApplication` 日志，再打开 [App A](http://localhost:18301/) 和 [App B](http://localhost:18302/)。请使用 `localhost`，与 Keycloak 回调地址一致。修改本章源码后，再次执行 `docker compose up --build -d`。查看日志用 `docker compose logs -f`，停止用 `docker compose down`。
 
-使用本机 JDK 21 和 Maven 时，在章节目录执行 `mvn clean verify`，可执行 JAR 生成在本章的 `target/`。根目录 [pom.xml](pom.xml) 仅用于聚合构建，在根目录执行 `mvn clean verify` 可一次构建七章。从根目录也可用 `docker compose -f chapters/03-sso/compose.yml up --build -d` 指定单章。
+使用本机 JDK 21 和 Maven 时，在章节目录执行 `mvn clean verify`，可执行 JAR 生成在本章的 `target/`。根目录 [pom.xml](pom.xml) 仅用于聚合构建，在根目录执行 `mvn clean verify` 可一次构建八章。从根目录也可用 `docker compose -f chapters/03-sso/compose.yml up --build -d` 指定单章。
 
 `down` 保留数据。Keycloak Realm 文件和本地演示账号仅在首次初始化时写入。旧数据卷会沿用之前设置的密码和客户端配置。要恢复某章的初始数据，在该章执行 `docker compose down -v` 后重新启动。该操作会清空此章数据库以及 Keycloak 中的本章用户和配置。
 
@@ -65,12 +66,13 @@ Docker 会在章内构建应用并启动依赖。容器进入 `running` 后，Sp
 | 05 | [统一用户中心与多租户](chapters/05-multitenant/README.md) · [Compose](chapters/05-multitenant/compose.yml) | [App A](http://localhost:18501/) · [App B](http://localhost:18502/) · [Keycloak](http://localhost:18500/ch05/admin/) |
 | 06 | [集中授权与用户生命周期](chapters/06-permission-center/README.md) · [Compose](chapters/06-permission-center/compose.yml) | [App A](http://localhost:18601/) · [App B](http://localhost:18602/) · [权限中心](http://localhost:18603/) · [Keycloak](http://localhost:18600/ch06/admin/) |
 | 07 | [Realm、企业 IdP 与 Organizations](chapters/07-identity-isolation/README.md) · [Compose](chapters/07-identity-isolation/compose.yml) | [北辰](http://localhost:18701/) · [海岳](http://localhost:18702/) · [合作伙伴门户](http://localhost:18703/) · [Keycloak](http://localhost:18700/ch07/admin/) |
+| 08 | [企业级权限管理](chapters/08-enterprise-iam/README.md) · [Compose](chapters/08-enterprise-iam/compose.yml) | [权限中心](http://localhost:18803/) · [ERP](http://localhost:18801/) · [OA](http://localhost:18802/) · [Keycloak](http://localhost:18800/ch08/admin/) |
 
 ## 逐章操作
 
 点击场景名称查看登录入口、测试账号和初始密码。
 
-[场景一](#场景一测试账号) · [场景二](#场景二测试账号) · [场景三](#场景三测试账号) · [场景四](#场景四测试账号) · [场景五](#场景五测试账号) · [场景六](#场景六测试账号) · [场景七](#场景七测试账号)
+[场景一](#场景一测试账号) · [场景二](#场景二测试账号) · [场景三](#场景三测试账号) · [场景四](#场景四测试账号) · [场景五](#场景五测试账号) · [场景六](#场景六测试账号) · [场景七](#场景七测试账号) · [场景八](chapters/08-enterprise-iam/README.md#测试账号)
 
 所有账号、密码和客户端密钥仅供本地演示。表中列出首次初始化时的密码，修改后请使用新密码。同一章内要同时测试不同用户，可分别使用普通窗口和隐私窗口。
 
@@ -81,8 +83,9 @@ Docker 会在章内构建应用并启动依赖。容器进入 `running` 后，Sp
 5. **统一用户中心与多租户。** 用张三登录，切换北辰科技与海岳集团，再切换组织。北辰的张三可在 App A 审核全租户单据。海岳的张三在 App A 仅能审核所属组织的单据，在 App B 有租户范围的审核权限。远山商贸只对李四开放。用户中心集中保存用户资料、租户和组织关系，两个应用以只读账号查询该目录，并在各自数据库维护租户角色、菜单、按钮和业务数据。
 6. **集中授权与生命周期。** 用 `iam-admin / iam-admin` 打开权限中心的「用户与统一授权」，创建用户、设置临时密码、分配租户与组织、授予应用角色，再启用账号。用户首次登录时需要修改临时密码。还可以改资料、重置密码、清除 SSO 会话或离职归档。归档会停用 Keycloak 账号并移除成员关系和角色，保留业务身份和审计记录。禁用和离职先更新目录再撤销 Keycloak 会话。如果 Keycloak 请求失败，中心会拒绝该账号的业务请求，管理员可以重试相同操作。业务应用调用中心获取用户上下文和权限，实时检查令牌的签名、发行者、受众及调用应用。
 7. **企业身份隔离。** 北辰和海岳的 Realm 都使用 `staff / staff`。同名账号的身份各自独立，配置了不同密码策略。北辰还可经「北辰企业身份提供商」用 `corporate / corporate` 登录，独立的 `acme-idp` Realm 模拟企业 IdP。合作伙伴门户展示共享 Realm 中的 Keycloak Organizations，张三和李四分别属于北辰、海岳，`/api/me` 可查看组织声明。共享 Realm 下的业务租户权限见第 05 章。
+8. **企业级权限管理。** 用 `iam-admin / iam-admin` 进入 [统一权限中心](http://localhost:18803/)，管理 ERP 与 OA 的 30 个模块、1000 个菜单、8000 项操作权限。另开隐私窗口用 `lisi / lisi` 登录 [ERP](http://localhost:18801/)，对照直接授权、权限包和岗位角色对按钮、接口、金额字段和数据范围的影响。详见[第 08 章操作说明](chapters/08-enterprise-iam/README.md)。
 
-各章 Keycloak 管理员均为 `admin / admin`。第 03 至 06 章的演示用户凭据相同，各章可以分别修改。Flyway SQL 定义演示角色、菜单和数据范围，管理页面支持授予与撤销角色。业务变更表单启用 CSRF 保护，业务 API 使用当前应用的浏览器会话。`GET /api/me` 返回登录用户和授权上下文，授权章节的 `GET /api/records` 返回当前会话可见的单据。应用用数据库中的当前成员关系与业务授权校验每次请求。
+各章 Keycloak 管理员均为 `admin / admin`。第 03 至 06 章和第 08 章的演示用户凭据相同，各章可以分别修改。Flyway SQL 定义演示角色、菜单和数据范围，管理页面支持授予与撤销角色。业务变更表单启用 CSRF 保护，业务 API 使用当前应用的浏览器会话。`GET /api/me` 返回登录用户和授权上下文，第 01、02、04 至 06 章的 `GET /api/records` 返回当前会话可见的单据。第 08 章按菜单访问 `GET /api/documents/{code}?tenant=1`。应用用数据库中的当前成员关系与业务授权校验每次请求。
 
 ## 原始架构设计
 
