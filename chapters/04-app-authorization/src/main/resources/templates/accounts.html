@@ -2,26 +2,29 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head('应用账号')}"></head>
 <body>
-<p><a th:href="@{/}" th:text="${title}"></a></p>
-<section>
-    <h1>应用账号</h1>
-    <table>
-        <thead><tr><th>用户名</th><th>OIDC sub</th><th>状态</th><th>操作</th></tr></thead>
-        <tbody>
-        <tr th:each="account : ${accounts}">
-            <td th:text="${account.username}"></td>
-            <td><code th:text="${account.subject}"></code></td>
-            <td th:text="${account.enabled} ? '已启用' : '已禁用'"></td>
-            <td>
-                <form method="post" th:action="@{/admin/accounts}" th:if="${account.subject != actor}">
-                    <input type="hidden" name="target" th:value="${account.subject}">
-                    <input type="hidden" name="enabled" th:value="${!account.enabled}">
-                    <button type="submit" th:text="${account.enabled} ? '禁用' : '启用'"></button>
-                </form>
-            </td>
-        </tr>
-        </tbody>
-    </table>
-</section>
+<main class="container subpage">
+    <p><a th:href="@{/}" th:text="${title}"></a></p>
+    <section class="card panel">
+        <h1>应用账号</h1>
+        <table class="accounts">
+            <thead><tr><th>用户名</th><th>OIDC sub</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+            <tr th:each="account : ${accounts}">
+                <td th:text="${account.username}"></td>
+                <td><code th:text="${account.subject}"></code></td>
+                <td><span class="status" th:classappend="${!account.enabled} ? 'DISABLED'"
+                          th:text="${account.enabled} ? '已启用' : '已禁用'"></span></td>
+                <td>
+                    <form method="post" th:action="@{/admin/accounts}" th:if="${account.subject != actor}">
+                        <input type="hidden" name="target" th:value="${account.subject}">
+                        <input type="hidden" name="enabled" th:value="${!account.enabled}">
+                        <button type="submit" th:classappend="${account.enabled} ? 'danger'" th:text="${account.enabled} ? '禁用' : '启用'"></button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
 </body>
 </html>
