@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('用户与统一授权')}"></head>
+<body>
+<p><a th:href="@{/}">返回权限中心</a></p>
+<h1>用户与统一授权</h1>
+<section>
+    <h2>创建用户</h2>
+    <form class="row" method="post" th:action="@{/admin/create}">
+        <label>用户名 <input name="username" required></label>
+        <label>姓名 <input name="realName" required></label>
+        <label>邮箱 <input type="email" name="email" required></label>
+        <button type="submit">创建待启用账号</button>
+    </form>
+</section>
+<section>
+    <h2>账号生命周期</h2>
+    <article th:each="account : ${accounts}">
+        <h3 th:text="|${account.username} · ${account.realName} · ${account.status}|"></h3>
+        <p><code th:text="${account.keycloakUserId}"></code></p>
+        <th:block th:unless="${account.administrator or account.status == 'RETIRED'}">
+            <form class="row" method="post" th:action="@{/admin/profile}">
+                <input type="hidden" name="target" th:value="${account.keycloakUserId}">
+                <label>姓名 <input name="realName" th:value="${account.realName}" required></label>
+                <label>邮箱 <input type="email" name="email" th:value="${account.email}" required></label>
+                <label>手机 <input name="phone" th:value="${account.phone}"></label>
+                <button type="submit">保存资料</button>
+            </form>
+            <form class="row" method="post" th:action="@{/admin/password}">
+                <input type="hidden" name="target" th:value="${account.keycloakUserId}">
+                <label>临时密码 <input type="password" name="password" minlength="10" maxlength="100" required></label>
+                <button type="submit">重置密码</button>
+            </form>
+            <form class="row" method="post" th:action="@{/admin/sessions}">
+                <input type="hidden" name="target" th:value="${account.keycloakUserId}">
+                <button type="submit">清除 SSO 会话</button>
+            </form>
+            <form class="row" method="post" th:action="@{/admin/status}">
+                <input type="hidden" name="target" th:value="${account.keycloakUserId}">
+                <button type="submit" name="action" value="ACTIVE">启用</button>
+                <button type="submit" name="action" value="DISABLED">禁用并注销会话</button>
+                <button type="submit" name="action" value="RETIRED">离职归档</button>
+            </form>
+        </th:block>
+        <form method="post" th:action="@{/admin/status}" th:if="${account.status == 'RETIRED'}">
+            <input type="hidden" name="target" th:value="${account.keycloakUserId}">
+            <button type="submit" name="action" value="RETIRED">重试离职会话清理</button>
+        </form>
+    </article>
+</section>
+<section>
+    <h2>租户与组织成员</h2>
+    <p th:each="org : ${organizations}" th:text="|${org.tenantName}（${org.tenantId}） / ${org.orgName}（${org.orgId}）|"></p>
+    <ul><li th:each="item : ${memberships}" th:text="|${item.username} · ${item.tenantName} · ${item.orgName ?: '租户成员'}|"></li></ul>
+    <form class="row" method="post" th:action="@{/admin/membership}">
+        <label>用户
+            <select name="target">
+                <option th:each="account : ${accounts}" th:unless="${account.administrator or account.status == 'RETIRED'}"
+                        th:value="${account.keycloakUserId}" th:text="${account.username}"></option>
+            </select>
+        </label>
+        <label>租户 ID <input type="number" name="tenant" min="1" required></label>
+        <label>组织 ID <input type="number" name="organization" min="0" value="0"></label>
+        <button type="submit" name="grant" value="true">加入</button>
+        <button type="submit" name="grant" value="false">移除</button>
+    </form>
+    <p>组织 ID 填 0 时操作租户成员关系。</p>
+</section>
+<section>
+    <h2>跨应用角色授权</h2>
+    <ul><li th:each="grant : ${grants}" th:text="|${grant.username} · 租户 ${grant.tenantId} · ${grant.appCode} · ${grant.roleCode}|"></li></ul>
+    <form class="row" method="post" th:action="@{/admin/authorization}">
+        <label>用户
+            <select name="target">
+                <option th:each="account : ${accounts}" th:unless="${account.administrator or account.status == 'RETIRED'}"
+                        th:value="${account.keycloakUserId}" th:text="${account.username}"></option>
+            </select>
+        </label>
+        <label>租户 ID <input type="number" name="tenant" min="1" required></label>
+        <label>应用 <select name="app"><option value="app-a">App A</option><option value="app-b">App B</option></select></label>
+        <label>角色 <select name="role"><option th:each="role : ${roles}" th:value="${role.code}" th:text="${role.code}"></option></select></label>
+        <button type="submit" name="grant" value="true">授予</button>
+        <button type="submit" name="grant" value="false">撤销</button>
+    </form>
+</section>
+<section>
+    <h2>最近 50 条审计记录</h2>
+    <table>
+        <thead><tr><th>时间</th><th>操作者 sub</th><th>目标 sub</th><th>操作</th><th>详情</th></tr></thead>
+        <tbody><tr th:each="event : ${events}">
+            <td th:text="${event.createdAt}"></td><td th:text="${event.actorSubject}"></td><td th:text="${event.targetSubject}"></td>
+            <td th:text="${event.action}"></td><td th:text="${event.detail}"></td>
+        </tr></tbody>
+    </table>
+</section>
+</body>
+</html>

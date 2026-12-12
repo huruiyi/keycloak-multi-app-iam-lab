@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('角色授权')}"></head>
+<body>
+<p><a th:href="@{/}" th:text="${title}"></a></p>
+<section>
+    <h1>角色授权</h1>
+    <p th:if="${tenant != null}" th:text="${tenant.name}"></p>
+    <form class="row" method="post" th:action="@{/admin/roles}">
+        <label>用户
+            <select name="target" required>
+                <option th:each="account : ${accounts}" th:value="${account.subject}" th:text="${account.username}"></option>
+            </select>
+        </label>
+        <label>角色
+            <select name="role">
+                <option th:each="role : ${roles}" th:value="${role.code}" th:text="${role.name}"></option>
+            </select>
+        </label>
+        <button type="submit" name="grant" value="true">授予</button>
+        <button type="submit" name="grant" value="false">撤销</button>
+    </form>
+</section>
+</body>
+</html>

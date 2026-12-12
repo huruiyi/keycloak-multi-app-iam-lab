@@ -1,0 +1,71 @@
+{
+  "realm": "acme",
+  "displayName": "北辰科技",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": false,
+  "accessTokenLifespan": 300,
+  "passwordPolicy": "length(12)",
+  "clients": [
+    {
+      "clientId": "acme-app",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "acme-app-oidc-dev",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:18701/login/oauth2/code/keycloak"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:18701/signed-out",
+        "backchannel.logout.url": "http://acme-app:8080/logout/connect/back-channel/keycloak",
+        "backchannel.logout.session.required": "true"
+      }
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "acme-corporate",
+      "displayName": "北辰企业身份提供商",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": true,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "acme-broker",
+        "clientSecret": "acme-broker-dev",
+        "clientAuthMethod": "client_secret_basic",
+        "authorizationUrl": "http://localhost:18700/ch07/realms/acme-idp/protocol/openid-connect/auth",
+        "tokenUrl": "http://keycloak:8080/ch07/realms/acme-idp/protocol/openid-connect/token",
+        "issuer": "http://localhost:18700/ch07/realms/acme-idp",
+        "jwksUrl": "http://keycloak:8080/ch07/realms/acme-idp/protocol/openid-connect/certs",
+        "useJwksUrl": "true",
+        "validateSignature": "true",
+        "defaultScope": "openid profile email"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000701",
+      "username": "staff",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "演示",
+      "lastName": "北辰员工",
+      "email": "staff@acme.example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "AcmeDemo123!",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+name: keycloak-ch07
+
+x-app: &app
+  build:
+    context: .
+  depends_on:
+    postgres:
+      condition: service_healthy
+    keycloak:
+      condition: service_healthy
+
+x-app-env: &app-env
+  JAVA_TOOL_OPTIONS: "-Xms32m -Xmx192m -XX:ActiveProcessorCount=2"
+  DEMO_KEYCLOAK_URL: http://keycloak:8080/ch07
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: chapter_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: chapter-admin-dev
+      DEMO_DATABASES: "acme_app beta_app org_app keycloak"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/init-databases.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "chapter_admin", "-d", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: db-keycloak-dev
+      KC_HOSTNAME: http://localhost:18700/ch07
+      KC_HTTP_RELATIVE_PATH: /ch07
+      KC_HTTP_HOST: 0.0.0.0
+      KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: KeycloakAdmin123!
+      JAVA_OPTS_KC_HEAP: "-Xms96m -Xmx384m"
+      JAVA_OPTS_APPEND: "-XX:ActiveProcessorCount=2"
+    ports:
+      - "127.0.0.1:18700:8080"
+    volumes:
+      - ./realms:/opt/keycloak/data/import:ro
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3; head -n 1 <&3 | grep -q '200'"]
+      interval: 5s
+      timeout: 4s
+      retries: 36
+      start_period: 15s
+
+  acme-app:
+    <<: *app
+    environment:
+      <<: *app-env
+      DEMO_TITLE: "北辰科技 · 独立 Realm"
+      DEMO_APP_CODE: acme-app
+      DEMO_SESSION_COOKIE: ch07-acme-app-session
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/acme_app
+      SPRING_DATASOURCE_USERNAME: acme_app
+      SPRING_DATASOURCE_PASSWORD: db-acme_app-dev
+      DEMO_PUBLIC_URL: http://localhost:18701
+      DEMO_REALM: acme
+      DEMO_ISSUER: http://localhost:18700/ch07/realms/acme
+      DEMO_CLIENT_SECRET: acme-app-oidc-dev
+    ports:
+      - "127.0.0.1:18701:8080"
+
+  beta-app:
+    <<: *app
+    environment:
+      <<: *app-env
+      DEMO_TITLE: "海岳集团 · 独立 Realm"
+      DEMO_APP_CODE: beta-app
+      DEMO_SESSION_COOKIE: ch07-beta-app-session
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/beta_app
+      SPRING_DATASOURCE_USERNAME: beta_app
+      SPRING_DATASOURCE_PASSWORD: db-beta_app-dev
+      DEMO_PUBLIC_URL: http://localhost:18702
+      DEMO_REALM: beta
+      DEMO_ISSUER: http://localhost:18700/ch07/realms/beta
+      DEMO_CLIENT_SECRET: beta-app-oidc-dev
+    ports:
+      - "127.0.0.1:18702:8080"
+
+  org-app:
+    <<: *app
+    environment:
+      <<: *app-env
+      DEMO_TITLE: "合作伙伴门户 · Organizations"
+      DEMO_APP_CODE: org-app
+      DEMO_SESSION_COOKIE: ch07-org-app-session
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/org_app
+      SPRING_DATASOURCE_USERNAME: org_app
+      SPRING_DATASOURCE_PASSWORD: db-org_app-dev
+      DEMO_PUBLIC_URL: http://localhost:18703
+      DEMO_REALM: partners
+      DEMO_ISSUER: http://localhost:18700/ch07/realms/partners
+      DEMO_CLIENT_SECRET: org-app-oidc-dev
+    ports:
+      - "127.0.0.1:18703:8080"
+
+volumes:
+  postgres-data:

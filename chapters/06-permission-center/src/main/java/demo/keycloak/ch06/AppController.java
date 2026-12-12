@@ -1,0 +1,135 @@
+package demo.keycloak.ch06;
+
+import java.util.List;
+
+import demo.keycloak.ch06.BusinessStore.BusinessRecord;
+import demo.keycloak.ch06.DemoApplication.Settings;
+import demo.keycloak.ch06.Directory.Tenant;
+import demo.keycloak.ch06.Directory.UserContext;
+import demo.keycloak.ch06.Permissions.Access;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
+
+@Controller
+@Profile("!center")
+class AppController {
+    private static final String SELECTION = "selection";
+    private final Settings settings;
+    private final BusinessStore business;
+    private final CenterClient center;
+
+    AppController(Settings settings, BusinessStore business, CenterClient center) {
+        this.settings = settings;
+        this.business = business;
+        this.center = center;
+    }
+
+    @GetMapping("/")
+    String home(Authentication authentication, HttpSession session, Model model) {
+        View view = view(authentication, session);
+        model.addAttribute("title", settings.title());
+        model.addAttribute("center", false);
+        model.addAttribute("view", view);
+        model.addAttribute("records", view.access().allows(Permissions.READ) ? records(view) : List.of());
+        return "home";
+    }
+
+    @GetMapping("/signed-out")
+    String signedOut(Model model) {
+        model.addAttribute("title", settings.title());
+        return "signed-out";
+    }
+
+    @GetMapping("/api/me")
+    @ResponseBody
+    View me(Authentication authentication, HttpSession session) {
+        return view(authentication, session);
+    }
+
+    @PostMapping("/tenant")
+    String selectTenant(@RequestParam long tenantId, Authentication authentication, HttpSession session) {
+        UserContext context = view(authentication, session).directory();
+        context.requireTenant(tenantId);
+        session.setAttribute(SELECTION, new Selection(tenantId, 0));
+        return "redirect:/";
+    }
+
+    @PostMapping("/organization")
+    String selectOrganization(@RequestParam long orgId, Authentication authentication, HttpSession session) {
+        View view = view(authentication, session);
+        long tenantId = view.requiredTenantId();
+        if (orgId != 0 && !view.memberOrgs().contains(orgId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "没有该组织的访问权限");
+        }
+        session.setAttribute(SELECTION, new Selection(tenantId, orgId));
+        return "redirect:/";
+    }
+
+    @GetMapping("/api/records")
+    @ResponseBody
+    List<BusinessRecord> records(Authentication authentication, HttpSession session) {
+        return records(view(authentication, session));
+    }
+
+    @PostMapping("/records/{id}/approve")
+    String approve(@PathVariable long id, Authentication authentication, HttpSession session) {
+        View view = view(authentication, session);
+        business.approve(id, view.requiredTenantId(), view.orgId(), view.memberOrgs(), view.subject(),
+                view.access().require(Permissions.APPROVE));
+        return "redirect:/#records";
+    }
+
+    private List<BusinessRecord> records(View view) {
+        return business.records(view.requiredTenantId(), view.orgId(), view.memberOrgs(), view.subject(),
+                view.access().require(Permissions.READ));
+    }
+
+    private View view(Authentication authentication, HttpSession session) {
+        String subject = authentication.getName();
+        Selection selection = (Selection) session.getAttribute(SELECTION);
+        var decision = center.authorize(authentication, selection == null ? null : selection.tenantId());
+        UserContext context = decision.directory();
+        Access access = decision.access();
+        Tenant tenant = selection == null ? null : context.tenant(selection.tenantId());
+        long orgId = 0;
+        if (selection != null) {
+            if (tenant == null || (selection.orgId() != 0
+                    && tenant.organizations().stream().noneMatch(org -> org.id() == selection.orgId()))) {
+                session.removeAttribute(SELECTION);
+                tenant = null;
+                access = Access.EMPTY;
+            } else {
+                orgId = selection.orgId();
+            }
+        }
+        var profile = context.profile();
+        return new View(subject, profile.id(), profile.username(), profile.realName(), context, tenant, orgId, access, null);
+    }
+
+    record Selection(long tenantId, long orgId) {}
+
+    record View(String subject, long userId, String username, String realName, UserContext directory,
+                Tenant activeTenant, long orgId, Access access, Object keycloakOrganizations) {
+        long requiredTenantId() {
+            if (activeTenant == null) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "请先选择可用租户");
+            }
+            return activeTenant.id();
+        }
+
+        List<Long> memberOrgs() {
+            return activeTenant == null ? List.of() : activeTenant.organizations().stream()
+                    .map(Directory.Organization::id).toList();
+        }
+    }
+}

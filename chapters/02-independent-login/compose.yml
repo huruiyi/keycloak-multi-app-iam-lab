@@ -1,0 +1,61 @@
+name: keycloak-ch02
+
+x-app: &app
+  build:
+    context: .
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+x-app-env: &app-env
+  JAVA_TOOL_OPTIONS: "-Xms32m -Xmx192m -XX:ActiveProcessorCount=2"
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: chapter_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: chapter-admin-dev
+      DEMO_DATABASES: "app_a app_b"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/init-databases.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "chapter_admin", "-d", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  app-a:
+    <<: *app
+    environment:
+      <<: *app-env
+      DEMO_TITLE: "App A · 采购管理系统"
+      DEMO_APP_CODE: app-a
+      DEMO_SESSION_COOKIE: ch02-app-a-session
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/app_a
+      SPRING_DATASOURCE_USERNAME: app_a
+      SPRING_DATASOURCE_PASSWORD: db-app_a-dev
+      DEMO_SEED_USER: zhangsan
+      DEMO_SEED_PASSWORD: ProcureA123!
+    ports:
+      - "127.0.0.1:18201:8080"
+
+  app-b:
+    <<: *app
+    environment:
+      <<: *app-env
+      DEMO_TITLE: "App B · 供应商管理系统"
+      DEMO_APP_CODE: app-b
+      DEMO_SESSION_COOKIE: ch02-app-b-session
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/app_b
+      SPRING_DATASOURCE_USERNAME: app_b
+      SPRING_DATASOURCE_PASSWORD: db-app_b-dev
+      DEMO_SEED_USER: zhangsan
+      DEMO_SEED_PASSWORD: SupplierB123!
+    ports:
+      - "127.0.0.1:18202:8080"
+
+volumes:
+  postgres-data:

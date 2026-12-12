@@ -1,0 +1,49 @@
+{
+  "realm": "beta",
+  "displayName": "海岳集团",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": false,
+  "accessTokenLifespan": 300,
+  "passwordPolicy": "length(10)",
+  "clients": [
+    {
+      "clientId": "beta-app",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "beta-app-oidc-dev",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:18702/login/oauth2/code/keycloak"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:18702/signed-out",
+        "backchannel.logout.url": "http://beta-app:8080/logout/connect/back-channel/keycloak",
+        "backchannel.logout.session.required": "true"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000702",
+      "username": "staff",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "演示",
+      "lastName": "海岳员工",
+      "email": "staff@beta.example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "BetaDemo123!",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

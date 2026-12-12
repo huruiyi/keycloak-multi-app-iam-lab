@@ -1,0 +1,162 @@
+{
+  "realm": "demo",
+  "displayName": "统一认证",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": false,
+  "accessTokenLifespan": 300,
+  "clients": [
+    {
+      "clientId": "app-a",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "app-a-oidc-dev",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:18601/login/oauth2/code/keycloak"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:18601/signed-out",
+        "backchannel.logout.url": "http://app-a:8080/logout/connect/back-channel/keycloak",
+        "backchannel.logout.session.required": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "center-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "center",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "app-b",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "app-b-oidc-dev",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:18602/login/oauth2/code/keycloak"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:18602/signed-out",
+        "backchannel.logout.url": "http://app-b:8080/logout/connect/back-channel/keycloak",
+        "backchannel.logout.session.required": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "center-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "center",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "center",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "center-oidc-dev",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:18603/login/oauth2/code/keycloak"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:18603/signed-out",
+        "backchannel.logout.url": "http://center:8080/logout/connect/back-channel/keycloak",
+        "backchannel.logout.session.required": "true"
+      }
+    },
+    {
+      "clientId": "lifecycle-admin",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "lifecycle-admin-dev",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "optionalClientScopes": ["kc-admin-api"]
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000101",
+      "username": "zhangsan",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "演示",
+      "lastName": "张三",
+      "email": "zhangsan@example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Zhangsan123!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000102",
+      "username": "lisi",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "演示",
+      "lastName": "李四",
+      "email": "lisi@example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "LisiDemo123!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000103",
+      "username": "iam-admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "演示",
+      "lastName": "身份管理员",
+      "email": "iam-admin@example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "IamDemo123!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "service-account-lifecycle-admin",
+      "enabled": true,
+      "serviceAccountClientId": "lifecycle-admin",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users"
+        ]
+      }
+    }
+  ]
+}

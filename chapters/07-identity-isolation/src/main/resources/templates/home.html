@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${title})}"></head>
+<body>
+<header>
+    <h1 th:text="${title}"></h1>
+    <form method="post" th:action="@{/logout}"><button type="submit">退出登录</button></form>
+</header>
+<section>
+    <h2>当前账号</h2>
+    <dl>
+        <dt>用户</dt><dd th:text="| ${view.realName}（${view.username}）|"></dd>
+        <dt>OIDC sub</dt><dd><code th:text="${view.subject}"></code></dd>
+        <dt>业务用户 ID</dt><dd th:text="${view.userId}"></dd>
+        <th:block th:if="${view.keycloakOrganizations != null}">
+            <dt>Keycloak Organizations</dt><dd><code th:text="${view.keycloakOrganizations}"></code></dd>
+        </th:block>
+    </dl>
+    <nav>
+        <a th:href="@{/api/me}">身份与授权 JSON</a>
+    </nav>
+</section>
+</body>
+</html>

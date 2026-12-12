@@ -1,0 +1,99 @@
+name: keycloak-ch03
+
+x-app: &app
+  build:
+    context: .
+  depends_on:
+    postgres:
+      condition: service_healthy
+    keycloak:
+      condition: service_healthy
+
+x-app-env: &app-env
+  JAVA_TOOL_OPTIONS: "-Xms32m -Xmx192m -XX:ActiveProcessorCount=2"
+  DEMO_KEYCLOAK_URL: http://keycloak:8080/ch03
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: chapter_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: chapter-admin-dev
+      DEMO_DATABASES: "app_a app_b keycloak"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/init-databases.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "chapter_admin", "-d", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: db-keycloak-dev
+      KC_HOSTNAME: http://localhost:18300/ch03
+      KC_HTTP_RELATIVE_PATH: /ch03
+      KC_HTTP_HOST: 0.0.0.0
+      KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: KeycloakAdmin123!
+      JAVA_OPTS_KC_HEAP: "-Xms96m -Xmx384m"
+      JAVA_OPTS_APPEND: "-XX:ActiveProcessorCount=2"
+    ports:
+      - "127.0.0.1:18300:8080"
+    volumes:
+      - ./realms:/opt/keycloak/data/import:ro
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3; head -n 1 <&3 | grep -q '200'"]
+      interval: 5s
+      timeout: 4s
+      retries: 36
+      start_period: 15s
+
+  app-a:
+    <<: *app
+    environment:
+      <<: *app-env
+      DEMO_TITLE: "App A · 采购管理系统"
+      DEMO_APP_CODE: app-a
+      DEMO_SESSION_COOKIE: ch03-app-a-session
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/app_a
+      SPRING_DATASOURCE_USERNAME: app_a
+      SPRING_DATASOURCE_PASSWORD: db-app_a-dev
+      DEMO_PUBLIC_URL: http://localhost:18301
+      DEMO_REALM: demo
+      DEMO_ISSUER: http://localhost:18300/ch03/realms/demo
+      DEMO_CLIENT_SECRET: app-a-oidc-dev
+    ports:
+      - "127.0.0.1:18301:8080"
+
+  app-b:
+    <<: *app
+    environment:
+      <<: *app-env
+      DEMO_TITLE: "App B · 供应商管理系统"
+      DEMO_APP_CODE: app-b
+      DEMO_SESSION_COOKIE: ch03-app-b-session
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/app_b
+      SPRING_DATASOURCE_USERNAME: app_b
+      SPRING_DATASOURCE_PASSWORD: db-app_b-dev
+      DEMO_PUBLIC_URL: http://localhost:18302
+      DEMO_REALM: demo
+      DEMO_ISSUER: http://localhost:18300/ch03/realms/demo
+      DEMO_CLIENT_SECRET: app-b-oidc-dev
+    ports:
+      - "127.0.0.1:18302:8080"
+
+volumes:
+  postgres-data:

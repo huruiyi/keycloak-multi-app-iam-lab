@@ -1,0 +1,42 @@
+{
+  "realm": "acme-idp",
+  "displayName": "北辰企业 IdP",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": false,
+  "accessTokenLifespan": 300,
+  "clients": [
+    {
+      "clientId": "acme-broker",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "acme-broker-dev",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:18700/ch07/realms/acme/broker/acme-corporate/endpoint"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000705",
+      "username": "corporate",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "企业",
+      "lastName": "北辰企业用户",
+      "email": "corporate@acme.example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "AcmeIdp123!",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+# 第 01 章 · 单应用表单登录
+
+在本目录运行 `docker compose up --build -d`。首次启动会初始化 PostgreSQL。查看启动日志用 `docker compose logs -f`，停止用 `docker compose down`。
+
+[App A](http://localhost:18101/)
+
+用 `zhangsan / LocalDemo123!` 登录，审核一条采购单。查看 `/api/records`，确认该单据的状态为 `APPROVED`。登录逻辑和 BCrypt 密码初始化在 `SecurityConfig.java` 中。
+
+## 单独开发
+
+用 JDK 21 和 Maven 打开本目录的 [pom.xml](pom.xml)。[应用源码](src/main/java/demo/keycloak/ch01/) 和 [页面、配置与 SQL](src/main/resources/) 都在本章内。运行 `mvn clean verify` 可生成 `target/chapter-01-local-login-1.0.0.jar`。修改后再次执行 `docker compose up --build -d` 即可运行本章的新版本。

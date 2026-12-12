@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: chapter-06-permission-center
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+  flyway:
+    locations: classpath:db/data
+    placeholders:
+      app: ${demo.app-code}
+      mode: central-app
+server:
+  servlet:
+    session:
+      cookie:
+        name: ${demo.session-cookie}
+        same-site: lax
+demo:
+  app-code: app-a
+  session-cookie: ch06-${demo.app-code}-session
+  title: App A
+
+---
+spring:
+  config:
+    activate:
+      on-profile: center
+  flyway:
+    locations: classpath:db/directory,classpath:db/authorization,classpath:db/lifecycle
+    placeholders:
+      mode: center

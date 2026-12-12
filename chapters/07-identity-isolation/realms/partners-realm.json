@@ -1,0 +1,103 @@
+{
+  "realm": "partners",
+  "displayName": "合作伙伴",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": false,
+  "accessTokenLifespan": 300,
+  "organizationsEnabled": true,
+  "clients": [
+    {
+      "clientId": "org-app",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "org-app-oidc-dev",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:18703/login/oauth2/code/keycloak"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:18703/signed-out",
+        "backchannel.logout.url": "http://org-app:8080/logout/connect/back-channel/keycloak",
+        "backchannel.logout.session.required": "true"
+      }
+    }
+  ],
+  "organizations": [
+    {
+      "name": "北辰科技",
+      "alias": "acme",
+      "enabled": true,
+      "domains": [
+        {
+          "name": "acme.example.test",
+          "verified": true
+        }
+      ],
+      "members": [
+        {
+          "id": "00000000-0000-4000-8000-000000000703",
+          "username": "zhangsan",
+          "email": "zhangsan@acme.example.test"
+        }
+      ]
+    },
+    {
+      "name": "海岳集团",
+      "alias": "beta",
+      "enabled": true,
+      "domains": [
+        {
+          "name": "beta.example.test",
+          "verified": true
+        }
+      ],
+      "members": [
+        {
+          "id": "00000000-0000-4000-8000-000000000704",
+          "username": "lisi",
+          "email": "lisi@beta.example.test"
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000703",
+      "username": "zhangsan",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "演示",
+      "lastName": "北辰合作伙伴",
+      "email": "zhangsan@acme.example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Zhangsan123!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000704",
+      "username": "lisi",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "演示",
+      "lastName": "海岳合作伙伴",
+      "email": "lisi@beta.example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "LisiDemo123!",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

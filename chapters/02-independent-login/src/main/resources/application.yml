@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: chapter-02-independent-login
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+  flyway:
+    locations: classpath:db/identity,classpath:db/local,classpath:db/authorization,classpath:db/data
+    placeholders:
+      app: ${demo.app-code}
+      mode: local
+server:
+  servlet:
+    session:
+      cookie:
+        name: ${demo.session-cookie}
+        same-site: lax
+demo:
+  app-code: app-a
+  session-cookie: ch02-${demo.app-code}-session
+  title: App A

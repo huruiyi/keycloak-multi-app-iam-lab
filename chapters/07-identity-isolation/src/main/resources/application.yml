@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: chapter-07-identity-isolation
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+  flyway:
+    locations: classpath:db/identity
+server:
+  servlet:
+    session:
+      cookie:
+        name: ${demo.session-cookie}
+        same-site: lax
+demo:
+  app-code: app-a
+  session-cookie: ch07-${demo.app-code}-session
+  title: App A
