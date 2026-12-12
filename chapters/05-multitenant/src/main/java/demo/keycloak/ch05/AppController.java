@@ -96,7 +96,9 @@ class AppController {
         View view = requireRoleAdmin(authentication, session);
         model.addAttribute("title", settings.title());
         model.addAttribute("roles", permissions.catalog(settings.appCode()));
-        var candidates = directory.members(view.requiredTenantId());
+        long tenantId = view.requiredTenantId();
+        model.addAttribute("assignedRoles", permissions.assignedRoles(settings.appCode(), tenantId));
+        var candidates = directory.members(tenantId);
         model.addAttribute("accounts", candidates.stream()
                 .filter(account -> !account.subject().equals(view.subject())).toList());
         model.addAttribute("tenant", view.activeTenant());

@@ -32,7 +32,7 @@
         <button type="submit">切换租户</button>
     </form>
     <form class="row" method="post" th:action="@{/organization}" th:if="${view.activeTenant != null}">
-        <label>当前组织
+        <label>组织筛选
             <select name="orgId">
                 <option value="0">全部已授权数据</option>
                 <option th:each="org : ${view.activeTenant.organizations}" th:value="${org.id}" th:text="${org.name}"
@@ -43,9 +43,22 @@
     </form>
 </section>
 <section th:if="${view.activeTenant != null}">
-    <h2>当前角色</h2>
-    <p th:if="${#lists.isEmpty(view.access.roles)}">当前范围没有角色。</p>
-    <ul th:unless="${#lists.isEmpty(view.access.roles)}"><li th:each="role : ${view.access.roles}" th:text="${role.name}"></li></ul>
+    <h2>当前角色与数据权限</h2>
+    <table>
+        <tbody>
+        <tr><th scope="row">当前租户</th><td th:text="${view.activeTenant.name}"></td></tr>
+        <tr><th scope="row">所属组织</th>
+            <td th:text="${#strings.listJoin(view.activeTenant.organizations.![name], '、') ?: '未加入组织'}"></td></tr>
+        <tr><th scope="row">当前角色</th>
+            <td th:text="${#strings.listJoin(view.access.roles.![name], '、') ?: '未分配角色'}"></td></tr>
+        <tr><th scope="row">数据查看范围</th><td th:text="${view.access.scopeLabel('records:read')}"></td></tr>
+        <tr><th scope="row">数据审核范围</th><td th:text="${view.access.scopeLabel('records:approve')}"></td></tr>
+        <tr><th scope="row">角色管理权限</th>
+            <td th:text="${view.access.permissions.containsKey('roles:manage')} ? '有' : '无'"></td></tr>
+        </tbody>
+    </table>
+    <p th:each="org : ${view.activeTenant.organizations}" th:if="${view.orgId == org.id}"
+       th:text="|当前仅显示授权范围内「${org.name}」的单据。选择「全部已授权数据」可取消筛选。|"></p>
 </section>
 <section id="records" th:if="${view.access.permissions.containsKey('records:read')}">
     <h2>业务单据</h2>
