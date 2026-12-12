@@ -7,7 +7,7 @@
   "loginWithEmailAllowed": true,
   "resetPasswordAllowed": false,
   "accessTokenLifespan": 300,
-  "passwordPolicy": "length(10)",
+  "passwordPolicy": "length(4)",
   "clients": [
     {
       "clientId": "beta-app",
@@ -20,12 +20,7 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "http://localhost:18702/login/oauth2/code/keycloak"
-      ],
-      "attributes": {
-        "post.logout.redirect.uris": "http://localhost:18702/signed-out",
-        "backchannel.logout.url": "http://beta-app:8080/logout/connect/back-channel/keycloak",
-        "backchannel.logout.session.required": "true"
-      }
+      ]
     }
   ],
   "users": [
@@ -40,7 +35,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "BetaDemo123!",
+          "value": "staff",
           "temporary": false
         }
       ]

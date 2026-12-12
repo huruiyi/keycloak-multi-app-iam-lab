@@ -57,7 +57,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "Zhangsan123!",
+          "value": "zhangsan",
           "temporary": false
         }
       ]
@@ -73,7 +73,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "LisiDemo123!",
+          "value": "lisi",
           "temporary": false
         }
       ]
@@ -89,7 +89,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "IamDemo123!",
+          "value": "iam-admin",
           "temporary": false
         }
       ]

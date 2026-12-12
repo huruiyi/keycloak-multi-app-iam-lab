@@ -2,8 +2,23 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head('请求失败')}"></head>
 <body>
-<h1 th:text="|请求失败 · ${status}|"></h1>
-<p th:text="${reason}"></p>
-<p><a th:href="@{/}">返回应用</a></p>
+<section th:if="${status == 403}">
+    <h1>当前账号无法访问 · 403</h1>
+    <p th:if="${username != null}">当前登录账号为 <strong th:text="${username}"></strong>。</p>
+    <p th:text="${reason ?: '当前账号没有访问权限。'}"></p>
+    <p>如果账号已停用，请联系管理员在「应用账号」中启用后重试。</p>
+    <p>切换账号会同时退出本章 App A 和 App B。退出后，点击「重新登录」即可使用其他账号。</p>
+    <nav>
+        <form method="post" th:action="@{/logout}">
+            <button type="submit">退出并切换账号</button>
+        </form>
+        <a th:href="@{/}">重试访问首页</a>
+    </nav>
+</section>
+<th:block th:unless="${status == 403}">
+    <h1 th:text="|请求失败 · ${status}|"></h1>
+    <p th:text="${reason}"></p>
+    <p><a th:href="@{/}">返回应用</a></p>
+</th:block>
 </body>
 </html>

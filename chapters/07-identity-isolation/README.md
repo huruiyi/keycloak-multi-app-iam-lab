@@ -2,11 +2,20 @@
 
 在本目录运行 `docker compose up --build -d`。首次启动会初始化 PostgreSQL 并导入本章 Keycloak Realm。查看启动日志用 `docker compose logs -f`，停止用 `docker compose down`。
 
-[北辰](http://localhost:18701/) · [海岳](http://localhost:18702/) · [合作伙伴门户](http://localhost:18703/) · [Keycloak](http://localhost:18700/ch07/admin/)
+## 测试账号
 
-分别用 `staff / AcmeDemo123!` 和 `staff / BetaDemo123!` 登录北辰、海岳，比较 `/api/me` 的 `subject`。北辰还可通过企业身份提供商使用 `corporate / AcmeIdp123!` 登录。合作伙伴门户的 `zhangsan / Zhangsan123!` 和 `lisi / LisiDemo123!` 属于不同的 Keycloak Organizations，可在页面查看组织声明。
+| 登录入口 | 用户名 | 初始密码 | 测试内容 |
+|:--|:--|:--|:--|
+| [北辰科技](http://localhost:18701/) | `staff` | `AcmeDemo123!` | 登录北辰的 `acme` Realm |
+| [海岳集团](http://localhost:18702/) | `staff` | `BetaDemo123!` | 登录海岳的 `beta` Realm，对比同名用户的 `subject` |
+| [北辰科技](http://localhost:18701/) → 北辰企业身份提供商 | `corporate` | `AcmeIdp123!` | 先在北辰登录页选择企业身份提供商，再输入账号密码 |
+| [合作伙伴门户](http://localhost:18703/) | `zhangsan` | `Zhangsan123!` | 查看北辰科技的组织声明 |
+| [合作伙伴门户](http://localhost:18703/) | `lisi` | `LisiDemo123!` | 查看海岳集团的组织声明 |
+| [Keycloak 控制台](http://localhost:18700/ch07/admin/) | `admin` | `KeycloakAdmin123!` | 查看各企业的 Realm 和 `partners` 中的组织 |
 
-本章 Keycloak 控制台的演示管理员为 `admin / KeycloakAdmin123!`。
+## 测试步骤
+
+用两组 `staff` 账号分别登录北辰和海岳，比较 `/api/me` 的 `subject`。退出北辰后，在北辰登录页选择「北辰企业身份提供商」，用 `corporate` 登录。再用 `zhangsan` 和 `lisi` 分别登录合作伙伴门户，比较页面中的组织声明。
 
 ## 单独开发
 

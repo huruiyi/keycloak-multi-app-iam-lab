@@ -7,7 +7,7 @@
   "loginWithEmailAllowed": true,
   "resetPasswordAllowed": false,
   "accessTokenLifespan": 300,
-  "passwordPolicy": "length(12)",
+  "passwordPolicy": "length(5)",
   "clients": [
     {
       "clientId": "acme-app",
@@ -20,12 +20,7 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "http://localhost:18701/login/oauth2/code/keycloak"
-      ],
-      "attributes": {
-        "post.logout.redirect.uris": "http://localhost:18701/signed-out",
-        "backchannel.logout.url": "http://acme-app:8080/logout/connect/back-channel/keycloak",
-        "backchannel.logout.session.required": "true"
-      }
+      ]
     }
   ],
   "identityProviders": [
@@ -62,7 +57,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "AcmeDemo123!",
+          "value": "staff",
           "temporary": false
         }
       ]

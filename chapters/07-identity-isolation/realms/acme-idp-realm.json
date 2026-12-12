@@ -33,7 +33,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "AcmeIdp123!",
+          "value": "corporate",
           "temporary": false
         }
       ]

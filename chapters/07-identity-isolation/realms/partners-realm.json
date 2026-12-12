@@ -20,12 +20,7 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "http://localhost:18703/login/oauth2/code/keycloak"
-      ],
-      "attributes": {
-        "post.logout.redirect.uris": "http://localhost:18703/signed-out",
-        "backchannel.logout.url": "http://org-app:8080/logout/connect/back-channel/keycloak",
-        "backchannel.logout.session.required": "true"
-      }
+      ]
     }
   ],
   "organizations": [
@@ -78,7 +73,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "Zhangsan123!",
+          "value": "zhangsan",
           "temporary": false
         }
       ]
@@ -94,7 +89,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "LisiDemo123!",
+          "value": "lisi",
           "temporary": false
         }
       ]

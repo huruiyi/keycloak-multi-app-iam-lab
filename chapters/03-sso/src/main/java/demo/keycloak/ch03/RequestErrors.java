@@ -2,6 +2,8 @@ package demo.keycloak.ch03;
 
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.server.ResponseStatusException;
@@ -10,11 +12,14 @@ import org.springframework.web.servlet.ModelAndView;
 @ControllerAdvice
 class RequestErrors {
     @ExceptionHandler(value = ResponseStatusException.class, produces = "text/html")
-    ModelAndView html(ResponseStatusException error) {
+    ModelAndView html(ResponseStatusException error, Authentication authentication) {
         var view = new ModelAndView("request-error");
         view.setStatus(error.getStatusCode());
         view.addObject("status", error.getStatusCode().value());
         view.addObject("reason", error.getReason());
+        if (authentication != null && authentication.getPrincipal() instanceof OidcUser user) {
+            view.addObject("username", user.getPreferredUsername());
+        }
         return view;
     }
 

@@ -47,7 +47,7 @@ services:
       KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
       KC_HEALTH_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: KeycloakAdmin123!
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       JAVA_OPTS_KC_HEAP: "-Xms96m -Xmx384m"
       JAVA_OPTS_APPEND: "-XX:ActiveProcessorCount=2"
     ports:

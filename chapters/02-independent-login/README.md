@@ -2,9 +2,16 @@
 
 在本目录运行 `docker compose up --build -d`。首次启动会初始化 PostgreSQL。查看启动日志用 `docker compose logs -f`，停止用 `docker compose down`。
 
-[App A](http://localhost:18201/) · [App B](http://localhost:18202/)
+## 测试账号
 
-用 `zhangsan / ProcureA123!` 登录 App A，再用 `zhangsan / SupplierB123!` 登录 App B。两套系统各有一个 PostgreSQL 数据库和会话。在 App A 通过一条审核后，检查 App B 的单据状态。
+| 登录入口 | 用户名 | 初始密码 | 测试内容 |
+|:--|:--|:--|:--|
+| [App A](http://localhost:18201/) | `zhangsan` | `ProcureA123!` | 登录采购管理系统并审核单据 |
+| [App B](http://localhost:18202/) | `zhangsan` | `SupplierB123!` | 单独登录供应商管理系统，检查单据状态 |
+
+## 测试步骤
+
+用 `zhangsan` 登录 App A，再打开 App B，使用表中 App B 的密码单独登录。两套系统各有一个 PostgreSQL 数据库和会话。在 App A 通过一条审核后，检查 App B 的单据状态。
 
 ## 单独开发
 

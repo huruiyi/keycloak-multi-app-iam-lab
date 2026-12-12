@@ -47,7 +47,7 @@ services:
       KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
       KC_HEALTH_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: KeycloakAdmin123!
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       JAVA_OPTS_KC_HEAP: "-Xms96m -Xmx384m"
       JAVA_OPTS_APPEND: "-XX:ActiveProcessorCount=2"
     ports:
@@ -72,6 +72,7 @@ services:
       SPRING_DATASOURCE_USERNAME: app_a
       SPRING_DATASOURCE_PASSWORD: db-app_a-dev
       DEMO_PUBLIC_URL: http://localhost:18301
+      DEMO_PEER_URL: http://localhost:18302
       DEMO_REALM: demo
       DEMO_ISSUER: http://localhost:18300/ch03/realms/demo
       DEMO_CLIENT_SECRET: app-a-oidc-dev
@@ -89,6 +90,7 @@ services:
       SPRING_DATASOURCE_USERNAME: app_b
       SPRING_DATASOURCE_PASSWORD: db-app_b-dev
       DEMO_PUBLIC_URL: http://localhost:18302
+      DEMO_PEER_URL: http://localhost:18301
       DEMO_REALM: demo
       DEMO_ISSUER: http://localhost:18300/ch03/realms/demo
       DEMO_CLIENT_SECRET: app-b-oidc-dev

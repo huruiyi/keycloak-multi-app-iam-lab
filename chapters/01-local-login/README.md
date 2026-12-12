@@ -2,9 +2,15 @@
 
 在本目录运行 `docker compose up --build -d`。首次启动会初始化 PostgreSQL。查看启动日志用 `docker compose logs -f`，停止用 `docker compose down`。
 
-[App A](http://localhost:18101/)
+## 测试账号
 
-用 `zhangsan / LocalDemo123!` 登录，审核一条采购单。查看 `/api/records`，确认该单据的状态为 `APPROVED`。登录逻辑和 BCrypt 密码初始化在 `SecurityConfig.java` 中。
+| 登录入口 | 用户名 | 初始密码 | 测试内容 |
+|:--|:--|:--|:--|
+| [App A](http://localhost:18101/) | `zhangsan` | `LocalDemo123!` | 用本地账号登录，查看角色并审核采购单 |
+
+## 测试步骤
+
+用 `zhangsan` 登录，审核一条采购单。查看 `/api/records`，确认该单据的状态为 `APPROVED`。登录逻辑和 BCrypt 密码初始化在 `SecurityConfig.java` 中。
 
 ## 单独开发
 

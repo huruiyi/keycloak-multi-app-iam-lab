@@ -38,7 +38,7 @@ services:
       SPRING_DATASOURCE_USERNAME: app_a
       SPRING_DATASOURCE_PASSWORD: db-app_a-dev
       DEMO_SEED_USER: zhangsan
-      DEMO_SEED_PASSWORD: LocalDemo123!
+      DEMO_SEED_PASSWORD: zhangsan
     ports:
       - "127.0.0.1:18101:8080"
 

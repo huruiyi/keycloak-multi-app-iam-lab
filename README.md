@@ -2,6 +2,27 @@
 
 每章都是独立的 Spring Boot **4.2.0** 项目，使用 Java 21、PostgreSQL **18** 和 Docker Compose。第 03 至 07 章使用 Keycloak **26.8.2**。各章拥有独立的项目名、端口、网络、数据卷和浏览器会话。
 
+## 同时启动和测试七章
+
+在仓库根目录用 PowerShell 5.1 或更高版本运行 [chapters.ps1](chapters.ps1)。
+
+```powershell
+.\chapters.ps1 up
+```
+
+脚本先检查宿主机端口、Compose 项目名、网络、数据卷、应用 Cookie 名和 Keycloak 路径是否重复，再并行构建并启动七章。每个应用的登录入口和会话 Cookie 验证成功后会输出一行 `OK`，共 15 行。第 03 至 07 章还会校验登录跳转是否到达本章的 Keycloak Realm。
+
+| 常用操作 | 在仓库根目录执行 |
+|:--|:--|
+| 再次检查所有登录入口 | `.\chapters.ps1 test` |
+| 查看各章运行状态 | `docker compose ls` |
+| 单独停止第 03 章 | `docker compose -f chapters/03-sso/compose.yml down` |
+| 停止全部七章并保留数据 | `.\chapters.ps1 down` |
+
+宿主机共使用 20 个端口。第 01 章使用 `18101`，第 02 章使用 `18201`、`18202`，第 03 至 07 章分别使用 `18300–18302`、`18400–18402`、`18500–18502`、`18600–18603`、`18700–18703`。各章的 PostgreSQL 只在本章 Docker 网络内监听 `5432`。应用通过独立的宿主机端口映射到各自容器的 `8080`。
+
+可在同一浏览器中用张三登录 [第 03 章 App A](http://localhost:18301/)，再用李四登录 [第 04 章 App A](http://localhost:18401/)。从 [第 03 章 App B](http://localhost:18302/) 退出后，刷新第 03 章 App A 会回到登录页，打开 [第 04 章 App B](http://localhost:18402/) 仍会以李四的身份进入。演示账号见下方「逐章操作」。
+
 ## 单独开发和运行一章
 
 可以将任意一个章节目录单独复制到仓库外，或在 IDE 中直接打开该章的 `pom.xml`。每章自带 `src/`、`infra/`、`Dockerfile`、`compose.yml` 和本章所需的 Realm 配置。章内多个应用使用本章的同一份构建产物，由 Compose 分别配置客户端、数据库和会话。
@@ -32,7 +53,11 @@ Docker 会在章内构建应用并启动依赖。打开 [App A](http://localhost
 
 ## 逐章操作
 
-所有账号、密码和客户端密钥都是仓库中预置的本地演示配置。
+点击场景名称查看登录入口、测试账号和初始密码。
+
+[场景一](#场景一测试账号) · [场景二](#场景二测试账号) · [场景三](#场景三测试账号) · [场景四](#场景四测试账号) · [场景五](#场景五测试账号) · [场景六](#场景六测试账号) · [场景七](#场景七测试账号)
+
+所有账号、密码和客户端密钥仅供本地演示。表中列出首次初始化时的密码，修改后请使用新密码。同一章内要同时测试不同用户，可分别使用普通窗口和隐私窗口。
 
 1. **单应用登录。** 用 `zhangsan / LocalDemo123!` 登录，查看当前角色并审核单据。应用用 Spring Security 表单认证，密码以 BCrypt 哈希保存。
 2. **双应用独立登录。** App A 使用 `zhangsan / ProcureA123!`，App B 使用 `zhangsan / SupplierB123!`。在同一浏览器依次打开两套系统，第二套系统要求单独登录。分别审核一条单据，状态仅写入当前应用数据库。
@@ -120,6 +145,12 @@ Docker 会在章内构建应用并启动依赖。打开 [App A](http://localhost
 
 # 二、场景一：最简单的单应用登录
 
+## 场景一测试账号
+
+| 登录入口 | 用户名 | 初始密码 | 测试内容 |
+|:--|:--|:--|:--|
+| [App A](http://localhost:18101/) | `zhangsan` | `LocalDemo123!` | 用本地账号登录，查看角色并审核采购单 |
+
 ## 业务需求
 
 只有一个 Spring Boot 应用。
@@ -170,6 +201,13 @@ Spring Security 就能实现。
 
 # 三、场景二：多个应用，各自独立登录
 
+## 场景二测试账号
+
+| 登录入口 | 用户名 | 初始密码 | 测试内容 |
+|:--|:--|:--|:--|
+| [App A](http://localhost:18201/) | `zhangsan` | `ProcureA123!` | 登录采购管理系统并审核单据 |
+| [App B](http://localhost:18202/) | `zhangsan` | `SupplierB123!` | 单独登录供应商管理系统，检查单据状态 |
+
 ## 业务需求
 
 现在有两个 Spring Boot 应用：
@@ -192,16 +230,7 @@ App A 和 App B。
     sys_role       sys_role
 ```
 
-例如：
-
-用户张三：
-
-| 应用 | 用户名 | 密码 |
-|---|---|---|
-| App A | zhangsan | 密码A |
-| App B | zhangsan | 密码B |
-
-即使用户名和密码相同，实际上仍然是两个独立账户。
+张三在两个应用中都使用 `zhangsan`，初始密码各不相同。即使后来把密码改成一样，两个账户仍然各自独立。
 
 ### 问题
 
@@ -219,6 +248,19 @@ App A 和 App B。
 # 四、场景三：两个应用，实现真正的单点登录（SSO）
 
 这是 Keycloak 最基础、也是最典型的应用场景。
+
+## 场景三测试账号
+
+| 登录入口 | 用户名 | 初始密码 | 测试内容 |
+|:--|:--|:--|:--|
+| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | `zhangsan` | `Zhangsan123!` | 登录 A 后直接访问 B，退出后检查两边的会话 |
+| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | `lisi` | `LisiDemo123!` | 换成李四登录，对比两个应用中同一用户的 `subject` |
+| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | `iam-admin` | `IamDemo123!` | 在「应用账号」中启用或停用已映射的用户 |
+| [Keycloak 控制台](http://localhost:18300/ch03/admin/) | `admin` | `KeycloakAdmin123!` | 查看 `demo` Realm 的用户和客户端 |
+
+**禁用张三后如何切换账号？** 在 403 页点击「退出并切换账号」→「重新登录」，用 `lisi` 或 `iam-admin` 登录。退出会结束同一浏览器中本章 App A 和 App B 的单点登录会话。也可打开 [App A 退出页](http://localhost:18301/logout) 或 [App B 退出页](http://localhost:18302/logout) 确认退出。
+
+**如何恢复张三？** 在独立浏览器会话中用 `iam-admin` 进入 [App A 的应用账号](http://localhost:18301/admin/accounts) 或 [App B 的应用账号](http://localhost:18302/admin/accounts)，在 `zhangsan` 行点击「启用」。两个应用分别保存账号状态，若都已禁用，需分别启用。张三原来的 403 页可点击「重试访问首页」。
 
 ## 业务需求
 
@@ -380,6 +422,17 @@ App B 建立自己的登录状态
 
 这个阶段开始涉及真正的业务权限管理。
 
+## 场景四测试账号
+
+| 登录入口 | 用户名 | 初始密码 | 测试内容 |
+|:--|:--|:--|:--|
+| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | `zhangsan` | `Zhangsan123!` | 在 A 是采购管理员，在 B 是供应商普通用户 |
+| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | `lisi` | `LisiDemo123!` | 在 A 是采购普通用户，在 B 是供应商管理员 |
+| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | `iam-admin` | `IamDemo123!` | 在「应用账号」中管理当前应用的用户状态 |
+| [Keycloak 控制台](http://localhost:18400/ch04/admin/) | `admin` | `KeycloakAdmin123!` | 查看 `demo` Realm 的用户和客户端 |
+
+在 403 页点击「退出并切换账号」→「重新登录」可换用其他账号。若要恢复已禁用的账号，用 `iam-admin` 进入 [App A 的应用账号](http://localhost:18401/admin/accounts) 或 [App B 的应用账号](http://localhost:18402/admin/accounts)，在对应用户行点击「启用」。
+
 ## 业务需求
 
 App A 和 App B：
@@ -466,6 +519,17 @@ App B：
 ---
 
 # 六、场景五：单点登录 + 统一用户中心 + 多租户
+
+## 场景五测试账号
+
+| 登录入口 | 用户名 | 初始密码 | 测试内容 |
+|:--|:--|:--|:--|
+| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | `zhangsan` | `Zhangsan123!` | 切换北辰科技和海岳集团，比较可审核的单据 |
+| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | `lisi` | `LisiDemo123!` | 以普通用户身份访问北辰科技和远山商贸 |
+| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | `iam-admin` | `IamDemo123!` | 未分配租户，登录后可看到「当前账号没有可用租户」 |
+| [Keycloak 控制台](http://localhost:18500/ch05/admin/) | `admin` | `KeycloakAdmin123!` | 查看 `demo` Realm 的用户和客户端 |
+
+## 业务需求
 
 这是我最建议作为企业级目标方案的阶段。
 
@@ -750,6 +814,17 @@ role_id
 
 # 七、场景六：统一身份中心 + 统一用户中心 + 统一权限中心
 
+## 场景六测试账号
+
+| 登录入口 | 用户名 | 初始密码 | 测试内容 |
+|:--|:--|:--|:--|
+| [App A](http://localhost:18601/)、[App B](http://localhost:18602/) | `zhangsan` | `Zhangsan123!` | 切换北辰科技和海岳集团，检查两个应用的授权范围 |
+| [App A](http://localhost:18601/)、[App B](http://localhost:18602/) | `lisi` | `LisiDemo123!` | 查看北辰科技和远山商贸的单据，验证普通用户权限 |
+| [权限中心](http://localhost:18603/) | `iam-admin` | `IamDemo123!` | 在「用户与统一授权」中管理用户、分配角色并查看审计记录 |
+| [Keycloak 控制台](http://localhost:18600/ch06/admin/) | `admin` | `KeycloakAdmin123!` | 查看 `demo` Realm 的用户和客户端 |
+
+## 业务需求
+
 当系统进一步扩大，可能出现：
 
 - 10 个 Spring Boot 应用。
@@ -874,6 +949,19 @@ ABAC 判断用户只能访问自己所属组织的数据。
 ---
 
 # 八、场景七：大型 SaaS，多企业身份隔离
+
+## 场景七测试账号
+
+| 登录入口 | 用户名 | 初始密码 | 测试内容 |
+|:--|:--|:--|:--|
+| [北辰科技](http://localhost:18701/) | `staff` | `AcmeDemo123!` | 登录北辰的 `acme` Realm |
+| [海岳集团](http://localhost:18702/) | `staff` | `BetaDemo123!` | 登录海岳的 `beta` Realm，对比同名用户的 `subject` |
+| [北辰科技](http://localhost:18701/) → 北辰企业身份提供商 | `corporate` | `AcmeIdp123!` | 先在北辰登录页选择企业身份提供商，再输入账号密码 |
+| [合作伙伴门户](http://localhost:18703/) | `zhangsan` | `Zhangsan123!` | 查看北辰科技的组织声明 |
+| [合作伙伴门户](http://localhost:18703/) | `lisi` | `LisiDemo123!` | 查看海岳集团的组织声明 |
+| [Keycloak 控制台](http://localhost:18700/ch07/admin/) | `admin` | `KeycloakAdmin123!` | 查看各企业的 Realm 和 `partners` 中的组织 |
+
+## 业务需求
 
 这是更复杂的一类场景。
 

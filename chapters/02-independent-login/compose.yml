@@ -38,7 +38,7 @@ services:
       SPRING_DATASOURCE_USERNAME: app_a
       SPRING_DATASOURCE_PASSWORD: db-app_a-dev
       DEMO_SEED_USER: zhangsan
-      DEMO_SEED_PASSWORD: ProcureA123!
+      DEMO_SEED_PASSWORD: zhangsan
     ports:
       - "127.0.0.1:18201:8080"
 
@@ -53,7 +53,7 @@ services:
       SPRING_DATASOURCE_USERNAME: app_b
       SPRING_DATASOURCE_PASSWORD: db-app_b-dev
       DEMO_SEED_USER: zhangsan
-      DEMO_SEED_PASSWORD: SupplierB123!
+      DEMO_SEED_PASSWORD: zhangsan
     ports:
       - "127.0.0.1:18202:8080"
 

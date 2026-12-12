@@ -19,12 +19,7 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "http://localhost:18401/login/oauth2/code/keycloak"
-      ],
-      "attributes": {
-        "post.logout.redirect.uris": "http://localhost:18401/signed-out",
-        "backchannel.logout.url": "http://app-a:8080/logout/connect/back-channel/keycloak",
-        "backchannel.logout.session.required": "true"
-      }
+      ]
     },
     {
       "clientId": "app-b",
@@ -37,12 +32,7 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "http://localhost:18402/login/oauth2/code/keycloak"
-      ],
-      "attributes": {
-        "post.logout.redirect.uris": "http://localhost:18402/signed-out",
-        "backchannel.logout.url": "http://app-b:8080/logout/connect/back-channel/keycloak",
-        "backchannel.logout.session.required": "true"
-      }
+      ]
     }
   ],
   "users": [
@@ -57,7 +47,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "Zhangsan123!",
+          "value": "zhangsan",
           "temporary": false
         }
       ]
@@ -73,7 +63,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "LisiDemo123!",
+          "value": "lisi",
           "temporary": false
         }
       ]
@@ -89,7 +79,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "IamDemo123!",
+          "value": "iam-admin",
           "temporary": false
         }
       ]
