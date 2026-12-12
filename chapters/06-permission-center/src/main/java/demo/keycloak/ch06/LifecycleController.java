@@ -187,10 +187,14 @@ class LifecycleController {
 
     @PostMapping("/admin/membership")
     synchronized String membership(Authentication authentication, @RequestParam String target, @RequestParam long tenant,
-                                   @RequestParam(defaultValue = "0") long organization, @RequestParam boolean grant,
+                                   @RequestParam long organization, @RequestParam boolean grant,
+                                   @RequestParam(defaultValue = "false") boolean confirmed,
                                    RedirectAttributes redirect) {
         String actor = requireAdmin(authentication);
         Profile profile = managed(target, false);
+        if (!grant && organization == 0 && !confirmed) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请先确认移除整个租户");
+        }
         boolean exists = jdbc.sql("""
                 select exists(select 1 from sys_tenant t where t.id = :tenant
                    and (:org = 0 or exists (select 1 from sys_org o where o.tenant_id = t.id and o.id = :org)))
@@ -198,23 +202,33 @@ class LifecycleController {
         if (!exists) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "租户或组织不存在");
         }
-        transaction.executeWithoutResult(status -> {
+        boolean changed = transaction.execute(status -> {
+            int affected = 0;
             if (grant) {
-                jdbc.sql("insert into sys_user_tenant values (:user, :tenant) on conflict do nothing")
+                affected = jdbc.sql("insert into sys_user_tenant values (:user, :tenant) on conflict do nothing")
                         .param("user", profile.id()).param("tenant", tenant).update();
             }
             if (organization != 0) {
                 String sql = grant ? "insert into sys_user_org values (:user, :tenant, :org) on conflict do nothing"
                         : "delete from sys_user_org where user_id = :user and tenant_id = :tenant and org_id = :org";
-                jdbc.sql(sql).param("user", profile.id()).param("tenant", tenant).param("org", organization).update();
+                affected += jdbc.sql(sql).param("user", profile.id()).param("tenant", tenant).param("org", organization).update();
             } else if (!grant) {
-                jdbc.sql("delete from sys_user_role where subject = :user and tenant_id = :tenant")
+                affected = jdbc.sql("delete from sys_user_role where subject = :user and tenant_id = :tenant")
                         .param("user", target).param("tenant", tenant).update();
-                jdbc.sql("delete from sys_user_tenant where user_id = :user and tenant_id = :tenant")
+                affected += jdbc.sql("delete from sys_user_tenant where user_id = :user and tenant_id = :tenant")
                         .param("user", profile.id()).param("tenant", tenant).update();
             }
-            audit(actor, target, grant ? "ADD_MEMBERSHIP" : "REMOVE_MEMBERSHIP", tenant + "/" + organization);
+            if (affected > 0) {
+                audit(actor, target, grant ? "ADD_MEMBERSHIP" : "REMOVE_MEMBERSHIP", tenant + "/" + organization);
+            }
+            return affected > 0;
         });
+        String scope = organization == 0 ? "租户" : "组织";
+        String message = grant ? "已加入" + scope : "已从" + scope + "移除";
+        if (!changed) {
+            message = grant ? "该用户已加入此" + scope : "该用户不属于此" + scope;
+        }
+        redirect.addFlashAttribute("message", message);
         redirect.addFlashAttribute("selectedUser", target);
         redirect.addFlashAttribute("selectedTenant", tenant);
         return "redirect:/admin#membership";

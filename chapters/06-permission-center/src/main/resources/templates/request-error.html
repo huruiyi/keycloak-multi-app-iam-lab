@@ -6,9 +6,10 @@
     <span th:replace="~{layout :: mark}"></span>
     <h1 th:text="|请求失败 · ${status}|"></h1>
     <p th:text="${reason}"></p>
+    <p th:if="${status == 401 or status == 403}">换号时，如用户名不可编辑，请点击用户名右侧的圆箭头。要保留当前账号，可另开隐私窗口登录。</p>
     <nav>
         <form th:if="${status == 401 or status == 403}" method="post" th:action="@{/logout}">
-            <button class="primary" type="submit">退出当前应用</button>
+            <button class="primary" type="submit" name="switchAccount" value="true">退出并切换账号</button>
         </form>
         <a th:href="@{/}">返回应用</a>
     </nav>

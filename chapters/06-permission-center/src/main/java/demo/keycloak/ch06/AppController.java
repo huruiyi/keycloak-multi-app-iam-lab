@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
 @Controller
@@ -65,9 +66,12 @@ class AppController {
     }
 
     @PostMapping("/organization")
-    String selectOrganization(@RequestParam long orgId, Authentication authentication, HttpSession session) {
+    String selectOrganization(@RequestParam long tenantId, @RequestParam long orgId, Authentication authentication,
+                              HttpSession session, RedirectAttributes redirect) {
         View view = view(authentication, session);
-        long tenantId = view.requiredTenantId();
+        if (!view.matchesTenant(tenantId)) {
+            return stalePage(redirect);
+        }
         if (orgId != 0 && !view.memberOrgs().contains(orgId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "没有该组织的访问权限");
         }
@@ -82,11 +86,20 @@ class AppController {
     }
 
     @PostMapping("/records/{id}/approve")
-    String approve(@PathVariable long id, Authentication authentication, HttpSession session) {
+    String approve(@PathVariable long id, @RequestParam long tenantId, @RequestParam long orgId,
+                   Authentication authentication, HttpSession session, RedirectAttributes redirect) {
         View view = view(authentication, session);
+        if (!view.matchesTenant(tenantId) || view.orgId() != orgId) {
+            return stalePage(redirect);
+        }
         business.approve(id, view.requiredTenantId(), view.orgId(), view.memberOrgs(), view.subject(),
                 view.access().require(Permissions.APPROVE));
         return "redirect:/#records";
+    }
+
+    private String stalePage(RedirectAttributes redirect) {
+        redirect.addFlashAttribute("contextNotice", "租户或组织已在其他页面切换，本次操作未执行。请核对当前范围后再操作。");
+        return "redirect:/";
     }
 
     private List<BusinessRecord> records(View view) {
@@ -120,6 +133,10 @@ class AppController {
 
     record View(String subject, long userId, String username, String realName, UserContext directory,
                 Tenant activeTenant, long orgId, Access access, Object keycloakOrganizations) {
+        boolean matchesTenant(long tenantId) {
+            return activeTenant != null && activeTenant.id() == tenantId;
+        }
+
         long requiredTenantId() {
             if (activeTenant == null) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "请先选择可用租户");

@@ -22,8 +22,20 @@ function linkOptions(parent, child, emptyMessage) {
 
 const membership = document.querySelector('#membership-view > form');
 if (membership) {
-    const {tenant, organization} = membership.elements;
+    const {target, tenant, organization} = membership.elements;
     linkOptions(tenant, organization);
+    target.addEventListener('change', () => organization.value = '');
+    membership.addEventListener('submit', event => {
+        if (event.submitter?.value !== 'false' || organization.value !== '0') return;
+        event.preventDefault();
+        const dialog = document.querySelector('#remove-tenant');
+        const form = dialog.querySelector('form');
+        form.elements.target.value = target.value;
+        form.elements.tenant.value = tenant.value;
+        dialog.querySelector('[data-username]').textContent = target.selectedOptions[0].textContent;
+        dialog.querySelector('[data-tenant]').textContent = tenant.selectedOptions[0].textContent;
+        dialog.showModal();
+    });
 }
 
 const authorization = document.querySelector('#authorization-view > form');
@@ -31,12 +43,15 @@ if (authorization) {
     const {target, tenant, app, role} = authorization.elements;
     linkOptions(target, tenant, '请先加入租户');
     linkOptions(app, role, '该应用暂无可授予的角色');
-    const submit = authorization.querySelector('button');
-    function updateSubmit() {
-        submit.disabled = tenant.disabled || role.disabled;
+    target.addEventListener('change', () => role.value = '');
+    tenant.addEventListener('change', () => role.value = '');
+}
+
+function updateActions(form) {
+    const ready = Array.from(form.querySelectorAll('select')).every(select => !select.disabled && select.value);
+    for (const button of form.querySelectorAll('button')) {
+        button.disabled = !ready;
     }
-    authorization.addEventListener('change', updateSubmit);
-    updateSubmit();
 }
 
 const links = Array.from(document.querySelectorAll('nav a[aria-controls]'));
@@ -53,6 +68,14 @@ function notify(message) {
 }
 
 function showView() {
+    const dialog = document.querySelector('dialog[open]');
+    if (dialog) {
+        if (dialog.dataset.dirty && !window.confirm('切换页面会放弃尚未保存的内容，是否继续？')) {
+            history.replaceState(null, '', links.find(link => link.hasAttribute('aria-current')).hash);
+            return;
+        }
+        dialog.close('');
+    }
     // URL 片段只用于选择视图，避免浏览器把面板当成锚点滚动到页首。
     const active = links.find(link => link.hash === location.hash) || links[0];
     for (const link of links) {
@@ -73,16 +96,33 @@ function selectUser(button) {
         document.getElementById(user.getAttribute('aria-controls')).hidden = !selected;
     }
     document.querySelector('#no-match').hidden = Boolean(button);
-    if (button && membership && authorization) {
-        const subject = button.dataset.subject;
-        for (const form of [membership, authorization]) {
-            const target = form.elements.target;
-            if (target.value !== subject && Array.from(target.options).some(option => option.value === subject)) {
-                target.value = subject;
-                target.dispatchEvent(new Event('change', {bubbles: true}));
-            }
+    for (const form of managementForms) {
+        const target = form.elements.target;
+        const subject = button?.dataset.subject;
+        const value = Array.from(target.options).some(option => option.value === subject) ? subject : '';
+        if (target.value !== value) {
+            target.value = value;
+            // 只刷新本表单的联动选项，不再触发跨表单的用户选择。
+            target.dispatchEvent(new Event('change'));
         }
+        updateActions(form);
     }
+}
+
+const managementForms = [membership, authorization].filter(Boolean);
+for (const form of managementForms) {
+    form.addEventListener('change', event => {
+        if (event.target === form.elements.target) {
+            const user = users.find(item => item.dataset.subject === event.target.value);
+            if (user?.hidden) {
+                search.value = '';
+                for (const item of users) item.hidden = false;
+            }
+            selectUser(user);
+        } else {
+            updateActions(form);
+        }
+    });
 }
 
 search.addEventListener('input', () => {
@@ -104,6 +144,7 @@ for (const button of document.querySelectorAll('[data-dialog]')) {
         const dialog = document.getElementById(button.dataset.dialog);
         const form = dialog.querySelector('form');
         form.reset();
+        delete dialog.dataset.dirty;
         if (dialog.id !== 'create') {
             form.elements.target.value = currentUser.dataset.subject;
         }
@@ -117,6 +158,10 @@ for (const button of document.querySelectorAll('[data-dialog]')) {
         }
         dialog.showModal();
     });
+}
+
+for (const dialog of document.querySelectorAll('dialog')) {
+    dialog.addEventListener('input', () => dialog.dataset.dirty = 'true');
 }
 
 for (const button of document.querySelectorAll('[data-close]')) {

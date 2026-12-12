@@ -6,8 +6,11 @@
     <span th:replace="~{layout :: mark}"></span>
     <h1>已退出当前应用</h1>
     <p>Keycloak 会话仍有效时，返回应用会自动登录原账号。</p>
-    <p>如需同时测试其他账号，请在隐私窗口打开应用。</p>
-    <nav><a class="button primary" th:href="@{/}">返回应用</a></nav>
+    <nav>
+        <a class="button primary" th:href="@{/}">返回应用</a>
+        <a th:href="@{/oauth2/authorization/keycloak(switchAccount=true)}">切换账号</a>
+    </nav>
+    <p>如果用户名不可编辑，点击用户名右侧的圆箭头，再输入新账号。换号可能影响本章其他应用的登录状态，同时测试两个账号请使用隐私窗口。</p>
 </main>
 </body>
 </html>

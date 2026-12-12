@@ -183,6 +183,7 @@
         <form th:unless="${#lists.isEmpty(targets)}" class="card form-grid" method="post" th:action="@{/admin/membership}">
             <label>用户
                 <select name="target" required>
+                    <option value="" disabled>请选择用户</option>
                     <option th:each="account : ${targets}" th:selected="${account.keycloakUserId == selectedUser}"
                             th:value="${account.keycloakUserId}" th:text="${account.username}"></option>
                 </select>
@@ -202,8 +203,8 @@
                 </select>
             </label>
             <div class="actions">
-                <button type="submit" class="primary" name="grant" value="true">加入</button>
-                <button type="submit" name="grant" value="false">移除</button>
+                <button type="submit" class="primary" name="grant" value="true" disabled>加入</button>
+                <button type="submit" class="danger" name="grant" value="false" disabled>移除</button>
             </div>
             <p>加入组织时会自动加入该租户。移除整个租户时，会一并撤销用户在该租户的组织关系和应用角色。</p>
         </form>
@@ -227,6 +228,7 @@
         <form th:unless="${#lists.isEmpty(targets)}" class="card form-grid" method="post" th:action="@{/admin/authorization}">
             <label>用户
                 <select name="target" required>
+                    <option value="" disabled>请选择用户</option>
                     <option th:each="account : ${targets}" th:selected="${account.keycloakUserId == selectedUser}"
                             th:value="${account.keycloakUserId}" th:text="${account.username}"></option>
                 </select>
@@ -332,6 +334,20 @@
         <p>将清除 <strong data-username></strong> 的所有登录会话，下次登录需修改密码。</p>
         <label>临时密码<input type="password" name="password" autocomplete="new-password" maxlength="100" required autofocus></label>
         <footer><button type="button" data-close>取消</button><button class="primary" type="submit">重置密码</button></footer>
+    </form>
+</dialog>
+<dialog id="remove-tenant" aria-labelledby="remove-tenant-title">
+    <form method="post" th:action="@{/admin/membership}">
+        <h2 id="remove-tenant-title">确认移除租户成员</h2>
+        <p>将 <strong data-username></strong> 从「<strong data-tenant></strong>」移除后，该用户在此租户的所有组织关系和应用角色都会被撤销。</p>
+        <input type="hidden" name="target">
+        <input type="hidden" name="tenant">
+        <input type="hidden" name="organization" value="0">
+        <input type="hidden" name="grant" value="false">
+        <footer>
+            <button type="button" data-close autofocus>取消</button>
+            <button class="danger" type="submit" name="confirmed" value="true">确认移除</button>
+        </footer>
     </form>
 </dialog>
 <dialog id="retire" aria-labelledby="retire-title">

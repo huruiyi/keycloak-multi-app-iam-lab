@@ -1,6 +1,7 @@
 package demo.keycloak.ch06;
 
 import demo.keycloak.ch06.DemoApplication.Settings;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -14,11 +15,14 @@ import org.springframework.security.oauth2.client.oidc.session.OidcSessionRegist
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -64,15 +68,40 @@ class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain browserSecurity(HttpSecurity http) {
+    SecurityFilterChain browserSecurity(HttpSecurity http, ClientRegistrationRepository clients) {
         return http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/signed-out", "/app.css").permitAll()
                         .anyRequest().authenticated())
-                .oauth2Login(Customizer.withDefaults())
+                .oauth2Login(login -> login.authorizationEndpoint(endpoint ->
+                        endpoint.authorizationRequestResolver(loginRequests(clients))))
                 // 仅接收权限中心撤销会话的通知。用户点击退出时只清理本应用会话。
                 .oidcLogout(oidc -> oidc.backChannel(Customizer.withDefaults()))
-                .logout(config -> config.logoutSuccessUrl("/signed-out"))
+                .logout(config -> config.logoutSuccessHandler((request, response, authentication) -> {
+                    String path = "true".equals(request.getParameter("switchAccount"))
+                            ? "/oauth2/authorization/keycloak?switchAccount=true" : "/signed-out";
+                    response.sendRedirect(request.getContextPath() + path);
+                }))
                 .build();
+    }
+
+    // 普通登录沿用 SSO，只有主动切换账号才要求 Keycloak 重新显示登录表单。
+    private OAuth2AuthorizationRequestResolver loginRequests(ClientRegistrationRepository clients) {
+        var normal = new DefaultOAuth2AuthorizationRequestResolver(clients);
+        var switchAccount = new DefaultOAuth2AuthorizationRequestResolver(clients);
+        switchAccount.setAuthorizationRequestCustomizer(builder ->
+                builder.additionalParameters(params -> params.put("prompt", "login")));
+        return new OAuth2AuthorizationRequestResolver() {
+            @Override
+            public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
+                return "true".equals(request.getParameter("switchAccount"))
+                        ? switchAccount.resolve(request) : normal.resolve(request);
+            }
+
+            @Override
+            public OAuth2AuthorizationRequest resolve(HttpServletRequest request, String registrationId) {
+                return normal.resolve(request, registrationId);
+            }
+        };
     }
 
     @Configuration(proxyBeanMethods = false)
