@@ -170,6 +170,7 @@ dd { overflow-wrap: anywhere; }
 .heading a { font-size: 13px; }
 #records .status.pending { background: #fff4dd; color: #975800; }
 #records td:last-child, #records th:last-child { text-align: right; }
+.record-notice { margin: 0 var(--pad) 14px; padding: 10px 14px; border-radius: 8px; color: #2454bd; background: var(--soft); }
 #records .empty { padding-top: 16px; }
 #records button { font-size: 13px; min-height: 32px; padding-block: 5px; }
 .centered {
