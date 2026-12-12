@@ -93,6 +93,7 @@ class AppController {
         View view = requireRoleAdmin(authentication);
         model.addAttribute("title", settings.title());
         model.addAttribute("roles", permissions.catalog(settings.appCode()));
+        model.addAttribute("assignedRoles", permissions.assignedRoles(settings.appCode()));
         var candidates = business.accounts();
         model.addAttribute("accounts", candidates.stream()
                 .filter(account -> account.enabled() && !account.subject().equals(view.subject())).toList());

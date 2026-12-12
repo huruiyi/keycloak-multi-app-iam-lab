@@ -5,7 +5,8 @@
 <p><a th:href="@{/}" th:text="${title}"></a></p>
 <section>
     <h1>角色授权</h1>
-    <form class="row" method="post" th:action="@{/admin/roles}">
+    <p th:if="${#lists.isEmpty(accounts)}">当前应用没有其他可授权的用户。请用另一个已启用的账号登录本应用，再刷新此页。</p>
+    <form th:unless="${#lists.isEmpty(accounts)}" class="row" method="post" th:action="@{/admin/roles}">
         <label>用户
             <select name="target" required>
                 <option th:each="account : ${accounts}" th:value="${account.subject}" th:text="${account.username}"></option>
@@ -19,6 +20,15 @@
         <button type="submit" name="grant" value="true">授予</button>
         <button type="submit" name="grant" value="false">撤销</button>
     </form>
+    <table th:unless="${#lists.isEmpty(accounts)}">
+        <thead><tr><th>用户</th><th>当前角色</th></tr></thead>
+        <tbody>
+        <tr th:each="account : ${accounts}">
+            <td th:text="${account.username}"></td>
+            <td th:text="${assignedRoles[account.subject] ?: '未分配角色'}"></td>
+        </tr>
+        </tbody>
+    </table>
 </section>
 </body>
 </html>

@@ -50,6 +50,21 @@ class Permissions {
         return new Access(List.copyOf(roles), Map.copyOf(permissions), List.copyOf(menus));
     }
 
+    Map<String, String> assignedRoles(String app) {
+        return jdbc.sql("""
+                select g.subject, string_agg(r.name, '、' order by r.code) as role_names
+                from sys_user_role g join sys_role r on r.app_code = g.app_code and r.code = g.role_code
+                where g.tenant_id = 0 and g.app_code = :app
+                group by g.subject
+                """).param("app", app).query(rs -> {
+                    Map<String, String> names = new LinkedHashMap<>();
+                    while (rs.next()) {
+                        names.put(rs.getString("subject"), rs.getString("role_names"));
+                    }
+                    return names;
+                });
+    }
+
     List<Role> catalog(String app) {
         return jdbc.sql("select code, name from sys_role where app_code = :app order by code")
                 .param("app", app).query(Role.class).list();
