@@ -201,8 +201,40 @@ for (const time of document.querySelectorAll('time')) {
     time.textContent = formatTime.format(new Date(time.dateTime));
 }
 
-const selected = document.querySelector('main').dataset.selected;
-selectUser(users.find(user => user.dataset.subject === selected) || users[0]);
+// 历史记录只保存管理表单的选项值，不保存弹窗内的资料或密码。
+window.addEventListener('pagehide', () => {
+    const selection = {subject: currentUser?.dataset.subject};
+    for (const form of managementForms) {
+        const fields = Array.from(form.querySelectorAll('select'), select => [select.name, select.value]);
+        selection[form.parentElement.id] = Object.fromEntries(fields);
+    }
+    history.replaceState({...history.state, selection}, '');
+});
+
+function restoreSelection() {
+    const saved = history.state?.selection;
+    const subject = saved?.subject || document.querySelector('main').dataset.selected;
+    const user = users.find(item => item.dataset.subject === subject);
+    selectUser(user || users[0]);
+    if (!saved || !user) return;
+
+    // 按表单顺序先恢复父项、重建候选列表，再恢复仍属于该范围的子项。
+    for (const form of managementForms) {
+        const values = saved[form.parentElement.id];
+        if (!values || values.target !== subject) continue;
+        for (const select of form.querySelectorAll('select')) {
+            select.value = values[select.name];
+            select.dispatchEvent(new Event('change'));
+            if (select.disabled || !select.value) break;
+        }
+        updateActions(form);
+    }
+}
+
+restoreSelection();
+window.addEventListener('pageshow', event => {
+    if (event.persisted) restoreSelection();
+});
 showView();
 window.addEventListener('hashchange', showView);
 if (notice.textContent) {

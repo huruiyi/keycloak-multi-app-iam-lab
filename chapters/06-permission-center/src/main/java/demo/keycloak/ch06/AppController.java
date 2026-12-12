@@ -53,8 +53,11 @@ class AppController {
 
     @GetMapping("/api/me")
     @ResponseBody
-    View me(Authentication authentication, HttpSession session) {
-        return view(authentication, session);
+    View me(Authentication authentication, HttpSession session,
+            @RequestParam(required = false) Long tenantId, @RequestParam(required = false) Long orgId) {
+        View view = view(authentication, session);
+        view.requirePageScope(tenantId, orgId);
+        return view;
     }
 
     @PostMapping("/tenant")
@@ -81,8 +84,11 @@ class AppController {
 
     @GetMapping("/api/records")
     @ResponseBody
-    List<BusinessRecord> records(Authentication authentication, HttpSession session) {
-        return records(view(authentication, session));
+    List<BusinessRecord> records(Authentication authentication, HttpSession session,
+                                 @RequestParam(required = false) Long tenantId, @RequestParam(required = false) Long orgId) {
+        View view = view(authentication, session);
+        view.requirePageScope(tenantId, orgId);
+        return records(view);
     }
 
     @PostMapping("/records/{id}/approve")
@@ -135,6 +141,16 @@ class AppController {
                 Tenant activeTenant, long orgId, Access access, Object keycloakOrganizations) {
         boolean matchesTenant(long tenantId) {
             return activeTenant != null && activeTenant.id() == tenantId;
+        }
+
+        // 页面参数只用于核对范围。直接访问 API 仍按当前会话和实际权限查询。
+        void requirePageScope(Long expectedTenant, Long expectedOrg) {
+            long currentTenant = activeTenant == null ? 0 : activeTenant.id();
+            if ((expectedTenant != null && expectedTenant != currentTenant)
+                    || (expectedOrg != null && expectedOrg != orgId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "租户或组织已切换，原页面已过期。请返回应用，核对当前范围后再查看。");
+            }
         }
 
         long requiredTenantId() {

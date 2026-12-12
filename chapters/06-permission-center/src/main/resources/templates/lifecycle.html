@@ -74,7 +74,7 @@
                 <h2>用户列表 <span class="count" th:text="${#lists.size(accounts)}"></span></h2>
                 <label class="search">
                     <svg><use href="#search"/></svg>
-                    <input id="search-users" type="search" placeholder="搜索姓名或用户名" aria-label="搜索姓名或用户名">
+                    <input id="search-users" type="search" autocomplete="off" placeholder="搜索姓名或用户名" aria-label="搜索姓名或用户名">
                 </label>
                 <div class="user-list">
                     <button type="button" class="user" th:each="account : ${accounts}"
@@ -180,7 +180,7 @@
     <section id="membership-view" class="view" aria-labelledby="membership-title" hidden>
         <div class="title"><h1 id="membership-title">租户与组织成员</h1></div>
         <p class="card empty" th:if="${#lists.isEmpty(targets)}">请先创建一个可管理的用户。</p>
-        <form th:unless="${#lists.isEmpty(targets)}" class="card form-grid" method="post" th:action="@{/admin/membership}">
+        <form th:unless="${#lists.isEmpty(targets)}" class="card form-grid" method="post" autocomplete="off" th:action="@{/admin/membership}">
             <label>用户
                 <select name="target" required>
                     <option value="" disabled>请选择用户</option>
@@ -225,7 +225,7 @@
     <section id="authorization-view" class="view" aria-labelledby="authorization-title" hidden>
         <div class="title"><h1 id="authorization-title">跨应用角色授权</h1></div>
         <p class="card empty" th:if="${#lists.isEmpty(targets)}">请先创建用户并分配租户。</p>
-        <form th:unless="${#lists.isEmpty(targets)}" class="card form-grid" method="post" th:action="@{/admin/authorization}">
+        <form th:unless="${#lists.isEmpty(targets)}" class="card form-grid" method="post" autocomplete="off" th:action="@{/admin/authorization}">
             <label>用户
                 <select name="target" required>
                     <option value="" disabled>请选择用户</option>
