@@ -4,8 +4,9 @@
 <body class="centered">
 <main class="card message">
     <span th:replace="~{layout :: mark}"></span>
-    <h1>已完成单点登出</h1>
-    <p>刷新本章的另一个应用，确认它也回到登录页。</p>
+    <h1 th:text="${param.expired != null} ? '当前应用已退出' : '已完成单点登出'"></h1>
+    <p th:if="${param.expired != null}">此页面的登录已失效，未再次向 Keycloak 发起登出。</p>
+    <p th:unless="${param.expired != null}">刷新本章的另一个应用，确认它也回到登录页。</p>
     <nav><a class="button primary" th:href="@{/}">重新登录</a></nav>
 </main>
 </body>
