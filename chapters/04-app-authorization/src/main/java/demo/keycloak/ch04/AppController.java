@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
 @Controller
@@ -102,13 +103,19 @@ class AppController {
 
     @PostMapping("/admin/roles")
     String changeRole(@RequestParam String target, @RequestParam String role, @RequestParam boolean grant,
-                      Authentication authentication) {
+                      Authentication authentication, RedirectAttributes redirect) {
         View view = requireRoleAdmin(authentication);
         if (target.equals(view.subject())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不能修改自己的授权");
         }
         business.requireEnabled(target);
-        permissions.change(target, settings.appCode(), role, grant);
+        boolean changed = permissions.change(target, settings.appCode(), role, grant);
+        String message = grant ? "已授予角色" : "已撤销角色";
+        if (!changed) {
+            message = grant ? "该用户已拥有此角色，无需重复授予" : "该角色已撤销，无需重复操作";
+        }
+        redirect.addFlashAttribute("roleNotice", message);
+        redirect.addFlashAttribute("updatedUser", target);
         return "redirect:/admin/roles";
     }
 

@@ -215,6 +215,11 @@ dd { overflow-wrap: anywhere; }
 .subpage h1 { margin-bottom: 18px; }
 .subpage p { margin-bottom: 16px; }
 .subpage table { margin-top: 20px; }
+.role-notice { margin-top: 16px; padding: 12px 16px; background: #e7f8f1; color: #126b51; border-radius: 8px; }
+.updated { background: #f2f7ff; }
+.assigned-role { display: inline-flex; align-items: center; gap: 10px; padding-left: 12px; border: 1px solid var(--line); border-radius: 8px; background: white; }
+.assigned-role button { min-height: 32px; font-size: 13px; color: #ad303b; padding: 4px 10px; border: 0; border-left: 1px solid var(--line); border-radius: 0 7px 7px 0; }
+.assigned-role button:hover { background: #fff0f1; }
 .subpage td:last-child { text-align: left; }
 @media (max-width: 760px) {
     .subpage .accounts, .accounts tbody { display: block; }
