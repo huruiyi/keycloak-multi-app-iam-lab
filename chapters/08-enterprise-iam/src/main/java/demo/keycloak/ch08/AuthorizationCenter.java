@@ -78,17 +78,17 @@ class AuthorizationCenter {
         Map<String,List<Rule>> rules = new LinkedHashMap<>();
         Map<String,Menu> menus = new LinkedHashMap<>();
         db.sql("""
-            select m.code,m.name,b.name as module,m.folder,g.action,g.scope,g.custom_org,p.amount,
+            select m.code,m.name,b.name as module,b.code as module_code,m.folder,g.action,g.scope,g.custom_org,p.amount,
                    case when p.id=src.id then p.name else p.name || ' / ' || src.name end as source
             from assigned_role a join sys_policy p on p.id=a.role_id and p.tenant=a.tenant
             join effective_grant g on g.role_id=p.id join sys_policy src on src.id=g.source_id and src.app=p.app
             join sys_menu m on m.id=g.menu and m.enabled join sys_module b on b.id=m.module and b.app=p.app
             join sys_tenant_module tm on tm.module=b.id and tm.tenant=a.tenant
-            where a.tenant=:t and a.subject=:s and p.app=:app order by b.id,m.sort_order,m.id,p.id
+            where a.tenant=:t and a.subject=:s and p.app=:app order by b.sort_order,b.id,m.sort_order,m.id,p.id
             """).param("t",user.tenant).param("s",subject).param("app",app).query((rs,row)->{
                 String code = rs.getString("code"), action = rs.getString("action");
                 if ("read".equals(action)) menus.put(code,new Menu(code,rs.getString("name"),
-                        rs.getString("module"),rs.getString("folder")));
+                        rs.getString("module"),rs.getString("module_code"),rs.getString("folder")));
                 rules.computeIfAbsent(code+":"+action,k->new ArrayList<>()).add(new Rule(
                         rs.getString("scope"),rs.getObject("custom_org", Integer.class),
                         rs.getString("amount"),rs.getString("source")));

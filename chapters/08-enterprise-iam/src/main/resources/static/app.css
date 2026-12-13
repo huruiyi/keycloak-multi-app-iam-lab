@@ -91,7 +91,7 @@ pre {max-height:56vh;overflow:auto}
 #branches button:hover {background:#f6f8fe}
 #branches button.current {background:var(--tint);color:var(--blue);font-weight:600}
 #branches .current .ic,#branches .current span {color:var(--blue)}
-#branches .current .ic:last-child,#nav details[open] summary .ic:last-child {transform:rotate(90deg)}
+#branches .current .ic:last-child,#nav details[open]>summary .ic:last-child {transform:rotate(90deg)}
 .folders {border-left:1px solid var(--line);margin:5px 0 5px 18px;padding-left:7px}
 #branches .folders button {font-size:13px;padding:6px 10px;min-height:31px}
 #branches button.chosen {color:var(--blue);font-weight:600}
@@ -175,8 +175,29 @@ body.middle {min-width:0}
 #rail .search {background:#ffffff10;border-color:#ffffff21;margin-bottom:16px;color:#acbcd3}
 #rail input {color:white}
 #rail summary .ic:last-child {margin-left:auto;width:14px}
-#businessNav button {padding:8px 8px 8px 45px;font-size:13px}
+#nav:has(#businessNav) {display:flex;flex-direction:column;overflow:hidden;padding:0 8px}
+#nav:has(#businessNav) .search {margin:2px 5px 14px;flex:none}
+#businessNav {overflow:auto;scrollbar-width:thin;scrollbar-color:#43536b transparent;padding:0 3px 10px}
+#nav #businessNav summary {gap:9px;margin:2px 0;padding:10px 9px}
+#businessNav .module[open]>summary {color:#fff;font-weight:600}
+#businessNav .module[open]>summary>.ic:first-child {color:#91b4ff}
+#businessNav .count {font-size:12px;color:#97abc8;margin-left:auto;font-variant-numeric:tabular-nums}
+#rail #businessNav .module>summary>.ic:last-child {margin-left:0}
+#businessNav .branch {border-left:1px solid #35435b;margin-left:17px;padding-left:8px}
+#businessNav .branch:last-child {margin-bottom:8px}
+#nav #businessNav .branch summary {font-size:13px;color:#a7bad7;padding:7px 10px}
+#nav #businessNav .branch:has(.active)>summary {color:#dce8ff}
+#nav #businessNav button {margin:2px 0;padding:7px 6px 7px 21px;font-size:13px;border-radius:6px;min-height:33px}
+#crumb {min-width:0}
+#crumb span,#crumb b {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #businessNav .empty {color:#abbbd4}
+@media (max-height:880px) {
+    #rail:has(#businessNav) .brand {height:64px}
+    #nav #businessNav summary {padding-block:7px}
+    #nav #businessNav .branch summary {padding-block:5px}
+    #nav #businessNav button {padding-block:5px;min-height:30px}
+    #rail:has(#businessNav) #links a {padding-block:5px}
+}
 @media (max-height:960px) {
     .split {height:max(450px,calc(100vh - 201px))}
     #main:has(.save) .split {height:max(450px,calc(100vh - 265px))}

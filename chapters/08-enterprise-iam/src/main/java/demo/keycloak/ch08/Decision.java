@@ -9,7 +9,7 @@ record Decision(String subject, String username, String name, String app, int te
                 List<Choice> tenants, List<Choice> departments, List<Integer> subtree,
                 List<String> roles, List<Menu> menus, Map<String,List<Rule>> rules, long revision) {
     record Choice(int id, String name) {}
-    record Menu(String code, String name, String module, String folder) {}
+    record Menu(String code, String name, String module, String moduleCode, String folder) {}
     record Rule(String scope, Integer customOrg, String amount, String source) {}
 
     // 对每个操作独立合并多角色授权。本人、所属部门和指定部门可能交叉。

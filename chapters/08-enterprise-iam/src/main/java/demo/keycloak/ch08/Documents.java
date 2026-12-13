@@ -41,6 +41,7 @@ class Documents {
         return d;
     }
 
+    record Template(String titleLabel,String amountLabel,String example) {}
     record Input(String title,BigDecimal amount) {}
     record Doc(long id,int org,String subject,String author,String title,BigDecimal amount,
                String status,String reviewer,int version) {}
@@ -76,7 +77,9 @@ class Documents {
             if(field>=0 && d.allows(code,"read",d.subject(),d.org())) operations.put(action,field);
         }
         if(d.rules().containsKey(code+":export")) operations.put("export",0);
-        return Map.of("rows",list(d,code,false),"operations",operations,"revision",d.revision());
+        var template=db.sql("select title_label,amount_label,example from document_template where resource=?")
+                .param(code).query(Template.class).optional().orElse(new Template("单据名称","金额",""));
+        return Map.of("rows",list(d,code,false),"operations",operations,"revision",d.revision(),"template",template);
     }
 
     @GetMapping("/documents/{code}/export")

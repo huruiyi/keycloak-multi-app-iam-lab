@@ -44,11 +44,11 @@ class Management {
         out.put("orgs",rows("select id,name,parent from sys_org where tenant=? order by id",tenant));
         out.put("modules",rows("""
             select b.id,b.code,b.name,t.module is not null as enabled from sys_module b
-            left join sys_tenant_module t on b.id=t.module and t.tenant=? where b.app=? order by b.id
+            left join sys_tenant_module t on b.id=t.module and t.tenant=? where b.app=? order by b.sort_order,b.id
             """,tenant,app));
         out.put("menus",rows("""
             select m.id,m.module,m.folder,m.name,m.code,m.sort_order,m.enabled from sys_menu m
-            join sys_module b on b.id=m.module where b.app=? order by b.id,m.sort_order,m.id
+            join sys_module b on b.id=m.module where b.app=? order by b.sort_order,b.id,m.sort_order,m.id
             """,app));
         out.put("actions",rows("select * from sys_action order by position"));
         out.put("policies",rows("""
@@ -159,7 +159,7 @@ class Management {
                 if (c.id==0) {
                     check(c.code!=null && c.code.matches("[a-z][a-z0-9_-]{0,39}"));
                     action="新增模块";
-                    int id=db.sql("insert into sys_module select max(id)+1,?,?,? from sys_module returning id")
+                    int id=db.sql("insert into sys_module(id,app,code,name) select max(id)+1,?,?,? from sys_module returning id")
                             .params(c.app,c.code,c.name.strip()).query(Integer.class).single();
                     db.sql("insert into sys_tenant_module values(?,?)").params(c.tenant,id).update();
                     result=new Result(id,c.name+" · "+c.code);

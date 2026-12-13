@@ -319,15 +319,29 @@ function moduleEditor(create){
         v=>commit({op:'saveModule',id:b?.id||0,name:v.name,code:v.code}),'保存模块')
 }
 function menuEditor(id){
-    const m=menu(id)||{module:moduleId||model.modules[0].id,folder:folder||'业务办理',sort_order:100,enabled:true}
+    const m=menu(id)||{module:moduleId||model.modules[0].id,folder,sort_order:100,enabled:true}
     modal(id?'编辑菜单':'新增菜单',`<label>所属模块<select name="module">${opts(model.modules,m.module)}</select></label>
-        <label>目录<input required name="folder" maxlength="48" value="${e(m.folder)}"></label>
+        <label>目录<input required name="folder" list="catalogFolders" maxlength="48" placeholder="选择已有目录或新建" value="${e(m.folder)}"></label>
+        <datalist id="catalogFolders"></datalist>
         <label>菜单名称<input required name="name" maxlength="48" value="${e(m.name)}"></label>
         <label>权限前缀<input required name="code" placeholder="purchase:delivery" ${id?'readonly':''} value="${e(m.code||mod(m.module).code+':')}"></label>
         <label>排序<input type="number" name="sort" required value="${m.sort_order}"></label>
         <label class="inline"><input type="checkbox" name="enabled" ${m.enabled?'checked':''}> 启用菜单</label>
         <p>资源目录在本应用的所有租户间共享。新增菜单自动登记 8 个操作和接口，需另行授权。</p>`,
         v=>commit({op:'menus',menus:[{id:id||0,name:v.name,folder:v.folder,module:+v.module,code:v.code,sortOrder:+v.sort,enabled:!!v.enabled}]}),'保存菜单')
+    const fields=$('form',dialog).elements
+    function suggestFolders(){
+        const menus=model.menus.filter(item=>item.module===+fields.module.value)
+        const folders=[...new Set(menus.map(item=>item.folder))]
+        $('#catalogFolders').innerHTML=folders.map(name=>`<option value="${e(name)}"></option>`).join('')
+        if(!id){
+            fields.folder.value=folders.includes(m.folder)?m.folder:''
+            fields.sort.value=Math.max(0,...menus.map(item=>item.sort_order))+10
+            if(fields.code.value.endsWith(':'))fields.code.value=mod(fields.module.value).code+':'
+        }
+    }
+    fields.module.onchange=suggestFolders
+    suggestFolders()
 }
 function batchMenus(){
     const rows=model.menus.filter(m=>selected.has(m.id))

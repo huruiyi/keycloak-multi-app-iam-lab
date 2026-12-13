@@ -5,6 +5,15 @@ const app = document.body.dataset.app
 const workspace = $('#main'), dialog = $('#dialog')
 const e = v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
 const paths = {
+    wallet:'M20 8V5a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h15V8H5a2 2 0 0 1-2-2 M21 12h-5a2 2 0 0 0 0 4h5z',
+    stamp:'M4 20h16M4 17v-2a2 2 0 0 1 2-2h4c0-4-2-4-2-7a4 4 0 0 1 8 0c0 3-2 3-2 7h4a2 2 0 0 1 2 2v2z',
+    calendar:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h2m3 0h2m-7 3h2',
+    case:'M3 7h18v13H3zM8 7V4h8v3M3 12q9 4 18 0M12 12v4',
+    cart:'M2 4h3l3 11h11l2-8H6M9 19a1.3 1.3 0 1 0 .01 0M18 19a1.3 1.3 0 1 0 .01 0',
+    warehouse:'M3 21V8l9-5 9 5v13M7 21V10h10v11M7 14h10M7 18h10',
+    truck:'M2 17V5h12v12H9m5-9h4l4 5v4h-2m-14 0H2m5-1a2.5 2.5 0 1 0 .01 0m10 0a2.5 2.5 0 1 0 .01 0',
+    book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+    checklist:'M4 4h16v17H4zM9 3h6v4H9zM8 13l3 3 5-6',
     matrix:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     box:'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10 M7 4.8l9 5',
     people:'M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M8.5 3a4 4 0 1 0 .01 8 4 4 0 1 0-.01-8 M16 3a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-4-4',
