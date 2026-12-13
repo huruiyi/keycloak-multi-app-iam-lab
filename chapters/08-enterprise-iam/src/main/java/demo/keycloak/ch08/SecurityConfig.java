@@ -24,15 +24,19 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
+    static final String LOGOUT_HINT = SecurityConfig.class.getName() + ".logoutHint";
+
     @Bean
     ClientRegistrationRepository clients(Settings settings) {
         var client = ClientRegistration.withRegistrationId("keycloak")
@@ -72,17 +76,19 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain browserSecurity(HttpSecurity http, ClientRegistrationRepository clients, Settings settings) {
+        var home = new SavedRequestAwareAuthenticationSuccessHandler();
+        home.setAlwaysUseDefaultTargetUrl(true);
         var singleLogout = new OidcClientInitiatedLogoutSuccessHandler(clients);
         singleLogout.setPostLogoutRedirectUri(settings.signedOutUrl());
         singleLogout.setDefaultTargetUrl("/signed-out?expired");
         return http.authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/signed-out", "/signed-out/all", "/app.css", "/mark.svg").permitAll()
+                        .requestMatchers("/signed-out", "/signed-out/all", "/switch-account", "/app.css", "/mark.svg").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors.accessDeniedHandler((request, response, denied) -> {
                     // 会话已结束时，旧页再次退出无需登录。换号后的旧表单仍须拒绝。
                     if (denied instanceof CsrfException && "POST".equals(request.getMethod())
-                            && "/logout".equals(request.getServletPath())
+                            && ("/logout".equals(request.getServletPath()) || "/switch-account".equals(request.getServletPath()))
                             && SecurityContextHolder.getContext().getAuthentication() == null) {
                         response.sendRedirect(request.getContextPath() + "/signed-out?expired");
                         return;
@@ -90,13 +96,20 @@ class SecurityConfig {
                     response.sendError(403);
                 }))
                 // 三个应用的业务页面都在首页，旧标签页的接口请求不能成为登录后的落点。
-                .oauth2Login(login -> login.defaultSuccessUrl("/", true))
+                .oauth2Login(login -> login.successHandler((request, response, authentication) -> {
+                    request.getSession().removeAttribute(LOGOUT_HINT);
+                    home.onAuthenticationSuccess(request, response, authentication);
+                }))
                 .oidcLogout(oidc -> oidc.backChannel(Customizer.withDefaults()))
                 .logout(config -> config.logoutSuccessHandler((request, response, authentication) -> {
                     // Spring 已清除本地会话。只有明确选择全部退出时才结束 Keycloak 会话。
                     if (authentication != null && "all".equals(request.getParameter("scope"))) {
                         singleLogout.onLogoutSuccess(request, response, authentication);
                         return;
+                    }
+                    if (authentication != null && authentication.getPrincipal() instanceof OidcUser user) {
+                        // 在新的匿名会话中只保留登出提示，供退出页切换账号时使用。
+                        request.getSession().setAttribute(LOGOUT_HINT, user.getIdToken().getTokenValue());
                     }
                     response.sendRedirect(request.getContextPath() +
                             (authentication == null ? "/signed-out?expired" : "/signed-out"));

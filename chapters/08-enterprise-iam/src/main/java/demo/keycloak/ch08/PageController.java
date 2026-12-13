@@ -1,13 +1,19 @@
 package demo.keycloak.ch08;
 
+import java.io.IOException;
+
 import demo.keycloak.ch08.DemoApplication.Settings;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.web.FormPostRedirectStrategy;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @Controller
 class PageController {
@@ -21,6 +27,25 @@ class PageController {
         model.addAttribute("title",settings.title());
         model.addAttribute("app",settings.appCode());
         return "index";
+    }
+
+    @PostMapping("/switch-account")
+    void switchAccount(Authentication auth, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        if (auth != null) {
+            // 旧标签页不能退出后来登录的账号。
+            response.sendError(HttpStatus.FORBIDDEN.value());
+            return;
+        }
+        var session = request.getSession();
+        var hint = (String) session.getAttribute(SecurityConfig.LOGOUT_HINT);
+        session.invalidate();
+
+        // 只使用本应用配置的回调。没有原会话提示时由 Keycloak 确认退出。
+        var logout = UriComponentsBuilder.fromUriString(settings.logoutEndpoint())
+                .queryParam("client_id", settings.appCode())
+                .queryParam("post_logout_redirect_uri", settings.signedOutUrl());
+        if (hint != null) logout.queryParam("id_token_hint", hint);
+        new FormPostRedirectStrategy().sendRedirect(request, response, logout.build().encode().toUriString());
     }
 
     @GetMapping("/signed-out/all")

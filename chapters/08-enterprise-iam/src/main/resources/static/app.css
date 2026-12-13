@@ -164,6 +164,7 @@ dialog::backdrop {background:#0a183d63}
 .middle {display:grid;min-height:100vh;place-items:center}
 .message {max-width:480px;padding:34px;margin:70px auto}
 .message h1,.message h2 {margin:16px 0 12px}
+.sign-in-actions {display:flex;gap:12px;margin-top:22px}
 body.middle {min-width:0}
 #logout-options {width:460px;padding:22px 24px 24px}
 .logout-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
