@@ -2,6 +2,8 @@ package demo.keycloak.ch08;
 
 import java.math.BigDecimal;
 import java.util.*;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
@@ -18,7 +20,19 @@ class Documents {
     private final JdbcClient db;
     private final CenterClient center;
 
-    Documents(JdbcClient db,CenterClient center) {this.db=db; this.center=center;}
+    private final JsonMapper json;
+
+    Documents(JdbcClient db,CenterClient center,JsonMapper json) {
+        this.db=db;
+        this.center=center;
+        this.json=json;
+    }
+
+    private BusinessLayout layout(String code,String action) {
+        var layout=BusinessLayout.load(db,json,code);
+        if (!layout.supports(action)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"此列表不支持该操作。");
+        return layout;
+    }
 
     @GetMapping("/me")
     Decision me(Authentication auth,HttpSession session) {
@@ -41,17 +55,16 @@ class Documents {
         return d;
     }
 
-    record Template(String titleLabel,String amountLabel,String example) {}
-    record Input(String title,BigDecimal amount) {}
+    record Input(String title,BigDecimal amount,Map<String,String> details) {}
     record Doc(long id,int org,String subject,String author,String title,BigDecimal amount,
-               String status,String reviewer,int version) {}
+               String status,String reviewer,int version,String details) {}
     record Row(long id,int org,String author,String title,BigDecimal amount,String status,String reviewer,
-               int version,boolean editAmount,List<String> actions) {}
+               int version,Map<String,String> details,boolean editAmount,List<String> actions) {}
 
-    private List<Row> list(Decision d,String code,boolean export) {
+    private List<Row> list(Decision d,String code,BusinessLayout layout,boolean export) {
         // 先限定当前租户和业务资源，然后逐行做查看、导出、字段和状态校验。
         var docs=db.sql("""
-            select id,org,subject,author,title,amount,status,reviewer,version from document
+            select id,org,subject,author,title,amount,status,reviewer,version,cast(details as text) as details from document
             where tenant=? and resource=? order by id desc
             """).params(d.tenant(),code).query(Doc.class).list();
         List<Row> result=new ArrayList<>();
@@ -60,9 +73,11 @@ class Documents {
             if (export) amount=Math.min(amount,d.field(code,"export",doc.subject,doc.org));
             if (amount<0) continue;
             var allowed=List.of("update","delete","approve","reject").stream()
-                .filter(action->available(doc,action) && d.allows(code,action,doc.subject,doc.org)).toList();
-            result.add(new Row(doc.id,doc.org,doc.author,doc.title,amount>0?doc.amount:null,
-                doc.status,doc.reviewer,doc.version,amount>0 && d.field(code,"update",doc.subject,doc.org)==2,
+                .filter(action->available(layout,doc,action) && d.allows(code,action,doc.subject,doc.org)).toList();
+            result.add(new Row(doc.id,doc.org,doc.author,doc.title,amount>0 && layout.amountLabel()!=null ? doc.amount:null,
+                layout.workflow()?doc.status:null, layout.workflow()?doc.reviewer:null,doc.version,
+                json.readValue(doc.details,new TypeReference<Map<String,String>>() {}),
+                amount>0 && layout.amountLabel()!=null && d.field(code,"update",doc.subject,doc.org)==2,
                 export?List.of():allowed));
         }
         return result;
@@ -71,37 +86,42 @@ class Documents {
     @GetMapping("/documents/{code}")
     Map<String,Object> records(Authentication auth,HttpSession session,@PathVariable String code,@RequestParam int tenant) {
         Decision d=authorize(auth,session,tenant,code,"read");
+        var template=layout(code,"read");
         Map<String,Integer> operations=new LinkedHashMap<>();
+        int read=d.field(code,"read",d.subject(),d.org());
         for (var action:List.of("create","import")) {
             int field=d.field(code,action,d.subject(),d.org());
-            if(field>=0 && d.allows(code,"read",d.subject(),d.org())) operations.put(action,field);
+            if(template.supports(action) && field>=0 && read>=0) {
+                operations.put(action,read==0 || template.amountLabel()==null ? 0 : field);
+            }
         }
         if(d.rules().containsKey(code+":export")) operations.put("export",0);
-        var template=db.sql("select title_label,amount_label,example from document_template where resource=?")
-                .param(code).query(Template.class).optional().orElse(new Template("单据名称","金额",""));
-        return Map.of("rows",list(d,code,false),"operations",operations,"revision",d.revision(),"template",template);
+        return Map.of("rows",list(d,code,template,false),"operations",operations,"revision",d.revision(),"template",template);
     }
 
     @GetMapping("/documents/{code}/export")
     List<Row> export(Authentication auth,HttpSession session,@PathVariable String code,@RequestParam int tenant) {
-        return list(authorize(auth,session,tenant,code,"export"),code,true);
+        return list(authorize(auth,session,tenant,code,"export"),code,layout(code,"export"),true);
     }
 
-    private static boolean available(Doc doc,String action) {
+    private static boolean available(BusinessLayout layout,Doc doc,String action) {
+        if (!layout.supports(action)) return false;
+        if (!layout.workflow()) return true;
         return "OPEN".equals(doc.status) || ("REJECTED".equals(doc.status) && Set.of("update","delete").contains(action));
     }
 
-    private void validate(Input data) {
+    private String validate(BusinessLayout layout,Input data) {
         if (data==null || data.title==null || data.title.isBlank() || data.title.length()>120 ||
-                (data.amount!=null && (data.amount.signum()<0 || data.amount.scale()>2 || data.amount.precision()>15))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"请核对单据名称和金额，金额最多两位小数。");
+                (data.amount!=null && (layout.amountLabel()==null || data.amount.signum()<0 || data.amount.scale()>2 || data.amount.precision()>15))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"请核对名称及金额字段。");
         }
+        return json.writeValueAsString(layout.validate(data.details));
     }
 
     @PostMapping("/documents/{code}")
     void create(Authentication auth,HttpSession session,@PathVariable String code,@RequestParam int tenant,
                 @RequestBody Input data) {
-        insert(authorize(auth,session,tenant,code,"create"),code,"create",data);
+        insert(authorize(auth,session,tenant,code,"create"),layout(code,"create"),code,"create",data);
     }
 
     @PostMapping("/documents/{code}/import")
@@ -110,21 +130,22 @@ class Documents {
                @RequestBody List<Input> rows) {
         var d=authorize(auth,session,tenant,code,"import");
         if(rows.isEmpty() || rows.size()>200) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"每次导入 1 到 200 条。");
-        for (var row:rows) insert(d,code,"import",row);
+        var template=layout(code,"import");
+        for (var row:rows) insert(d,template,code,"import",row);
     }
 
-    private void insert(Decision d,String code,String action,Input data) {
-        validate(data);
+    private void insert(Decision d,BusinessLayout layout,String code,String action,Input data) {
+        String details=validate(layout,data);
         int field=d.field(code,action,d.subject(),d.org());
-        if (field<0 || (field<2 && data.amount!=null) || !d.allows(code,"read",d.subject(),d.org())) throw denied();
-        db.sql("insert into document(tenant,org,resource,subject,author,title,amount) values(?,?,?,?,?,?,?)")
-            .params(d.tenant(),d.org(),code,d.subject(),d.name(),data.title.strip(),data.amount==null ? BigDecimal.ZERO:data.amount).update();
+        int read=d.field(code,"read",d.subject(),d.org());
+        if (field<0 || read<0 || (data.amount!=null && (field<2 || read==0))) throw denied();
+        db.sql("insert into document(tenant,org,resource,subject,author,title,amount,details) values(?,?,?,?,?,?,?,cast(? as jsonb))")
+            .params(d.tenant(),d.org(),code,d.subject(),d.name(),data.title.strip(),data.amount==null ? BigDecimal.ZERO:data.amount,details).update();
     }
 
     @PutMapping("/documents/{code}/{id}")
     void edit(Authentication auth,HttpSession session,@PathVariable String code,@PathVariable long id,
               @RequestParam int tenant,@RequestParam int version,@RequestBody Input input) {
-        validate(input);
         modify(authorize(auth,session,tenant,code,"update"),code,id,version,"update",input);
     }
 
@@ -141,18 +162,22 @@ class Documents {
     }
 
     private void modify(Decision d,String code,long id,int version,String action,Input data) {
+        var layout=layout(code,action);
         var doc=db.sql("""
-            select id,org,subject,author,title,amount,status,reviewer,version from document
+            select id,org,subject,author,title,amount,status,reviewer,version,cast(details as text) as details from document
             where tenant=? and resource=? and id=?
             """).params(d.tenant(),code,id).query(Doc.class).optional().orElseThrow(Documents::denied);
         int field=d.field(code,action,doc.subject,doc.org);
         int read=d.field(code,"read",doc.subject,doc.org);
         if (read<0 || field<0 || (data!=null && data.amount!=null && (field<2 || read==0))) throw denied();
-        if (!available(doc,action) || doc.version!=version) throw stale();
+        if (!available(layout,doc,action) || doc.version!=version) throw stale();
         String where=" where tenant=:tenant and resource=:code and id=:id and version=:version";
         var change=switch(action) {
             case "delete" -> db.sql("delete from document"+where);
-            case "update" -> db.sql("update document set title=:title,amount=:money,status='OPEN',reviewer=null,version=version+1,updated_at=now()"+where)
+            case "update" -> db.sql("update document set title=:title,details=cast(:details as jsonb),amount=:money,"+
+                "status=case when :workflow then 'OPEN' else status end,reviewer=case when :workflow then null else reviewer end,"+
+                "version=version+1,updated_at=now()"+where)
+                .param("details",validate(layout,data)).param("workflow",layout.workflow())
                 .param("title",data.title.strip()).param("money",data.amount==null?doc.amount:data.amount);
             case "approve","reject" -> db.sql("update document set status=:status,reviewer=:actor,version=version+1,updated_at=now()"+where)
                 .param("status",action.equals("approve")?"APPROVED":"REJECTED").param("actor",d.name());
@@ -162,7 +187,7 @@ class Documents {
     }
 
     private static ResponseStatusException stale(){
-        return new ResponseStatusException(HttpStatus.CONFLICT,"单据已变化，请刷新页面后核对。");
+        return new ResponseStatusException(HttpStatus.CONFLICT,"记录已变化，请刷新页面后核对。");
     }
     private static ResponseStatusException denied(){
         return new ResponseStatusException(HttpStatus.FORBIDDEN,"当前账号没有该数据或字段的操作权限。");
