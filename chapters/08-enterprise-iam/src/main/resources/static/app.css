@@ -165,11 +165,16 @@ dialog::backdrop {background:#0a183d63}
 .message {max-width:480px;padding:34px;margin:70px auto}
 .message h1,.message h2 {margin:16px 0 12px}
 body.middle {min-width:0}
-#logout-options {width:426px;padding:24px}
-#logout-options p {margin:10px 0 0}
-#logout-options #logout-warning {color:#ad5209}
-#logout-options .dialog-foot {padding:24px 0 0;border:0}
-#logout-options button {min-width:78px}
+#logout-options {width:460px;padding:22px 24px 24px}
+.logout-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+#cancel-logout {color:var(--muted)}
+#logout-warning {color:#ad5209;margin:0 0 12px}
+#logout-options button[type=submit] {width:100%;text-align:left;padding:15px;gap:14px;border-radius:10px}
+#logout-options button[value=local] {color:var(--blue);background:#f3f7ff;border-color:#c2d6fc;margin-bottom:12px}
+#logout-options button[type=submit]:hover {border-color:var(--blue);background:var(--tint);color:var(--blue)}
+#logout-options .ic:first-child {width:21px;height:21px}
+#logout-options .ic:last-child {margin-left:auto}
+#logout-options small {margin-top:5px;font-weight:400;font-size:13px;white-space:normal;line-height:1.55}
 #rail .search {background:#ffffff10;border-color:#ffffff21;margin-bottom:16px;color:#acbcd3}
 #rail input {color:white}
 #rail summary .ic:last-child {margin-left:auto;width:14px}

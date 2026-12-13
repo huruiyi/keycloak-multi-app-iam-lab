@@ -45,9 +45,17 @@ const actionNames = {read:'查看',create:'新增',update:'编辑',delete:'删�
 $('#logout').innerHTML=icon('logout')
 $('#logout').onclick=()=>$('#logout-options').showModal()
 $('#cancel-logout').onclick=()=>$('#logout-options').close()
-const confirmLogout=$('#logout-options button[type=submit]')
-$('#logout-options form').addEventListener('submit',()=>{confirmLogout.disabled=true})
-window.addEventListener('pageshow',()=>{confirmLogout.disabled=false})
+const logoutForm=$('#logout-options form')
+for(const button of $$('button[type=submit]',logoutForm)){
+    button.insertAdjacentHTML('afterbegin',icon(button.value==='local'?'logout':'matrix'))
+    button.insertAdjacentHTML('beforeend',icon('arrow'))
+}
+// 保留提交按钮的 scope 值，避免禁用按钮后浏览器漏传退出范围。
+logoutForm.addEventListener('submit',event=>{
+    if(logoutForm.ariaBusy==='true')event.preventDefault()
+    else logoutForm.ariaBusy='true'
+})
+window.addEventListener('pageshow',()=>logoutForm.removeAttribute('aria-busy'))
 $('#links').innerHTML='<small>应用入口</small>'+[['erp','ERP 业务平台',18801],['oa','OA 协同办公',18802],['center','统一权限中心',18803]]
     .filter(a=>a[0]!==app).map(([,name,port])=>`<a href="http://localhost:${port}/" target="_blank" rel="noopener">${name}${icon('link')}</a>`).join('')
 let timer

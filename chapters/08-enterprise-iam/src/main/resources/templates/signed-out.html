@@ -1,15 +1,24 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="utf-8">
-    <title>当前页面已过期</title>
+    <title th:text="${param.expired != null} ? '当前页面已过期' : |已退出 ${title}|"></title>
+    <link rel="icon" href="/mark.svg">
     <link rel="stylesheet" href="/app.css">
 </head>
 <body class="middle">
 <main class="message">
-    <h1>当前页面已过期</h1>
-    <p>本页的登录已失效，未发起新的退出请求。请重新打开应用查看当前登录状态。</p>
-    <a class="btn primary" href="/">重新打开应用</a>
+    <img src="/mark.svg" width="44" height="44" alt="">
+    <th:block th:if="${param.expired != null}">
+        <h1>当前页面已过期</h1>
+        <p>本页的登录已失效，未发起新的退出请求。请重新打开应用查看当前登录状态。</p>
+        <a class="btn primary" href="/">重新打开应用</a>
+    </th:block>
+    <th:block th:unless="${param.expired != null}">
+        <h1 th:text="|已退出 ${title}|"></h1>
+        <p>其他应用仍保持登录。单点登录有效期间，可免密返回。</p>
+        <a class="btn primary" href="/">使用单点登录</a>
+    </th:block>
 </main>
 </body>
 </html>

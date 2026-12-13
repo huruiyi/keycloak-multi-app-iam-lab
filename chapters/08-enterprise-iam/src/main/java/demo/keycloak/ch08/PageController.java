@@ -30,8 +30,10 @@ class PageController {
     }
 
     @GetMapping("/signed-out")
-    String expired(Authentication auth) {
-        return auth == null ? "signed-out" : "redirect:/";
+    String signedOut(Authentication auth, Model model) {
+        if (auth != null) return "redirect:/";
+        model.addAttribute("title", settings.title());
+        return "signed-out";
     }
 }
 

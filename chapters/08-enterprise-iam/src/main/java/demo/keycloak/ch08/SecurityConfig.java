@@ -74,8 +74,7 @@ class SecurityConfig {
     SecurityFilterChain browserSecurity(HttpSecurity http, ClientRegistrationRepository clients, Settings settings) {
         var singleLogout = new OidcClientInitiatedLogoutSuccessHandler(clients);
         singleLogout.setPostLogoutRedirectUri(settings.signedOutUrl());
-        // 仅在旧页面的本地会话已经失效、无法发起 OIDC 登出时使用。
-        singleLogout.setDefaultTargetUrl("/signed-out");
+        singleLogout.setDefaultTargetUrl("/signed-out?expired");
         return http.authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/signed-out", "/signed-out/all", "/app.css", "/mark.svg").permitAll()
@@ -85,7 +84,7 @@ class SecurityConfig {
                     if (denied instanceof CsrfException && "POST".equals(request.getMethod())
                             && "/logout".equals(request.getServletPath())
                             && SecurityContextHolder.getContext().getAuthentication() == null) {
-                        response.sendRedirect(request.getContextPath() + "/signed-out");
+                        response.sendRedirect(request.getContextPath() + "/signed-out?expired");
                         return;
                     }
                     response.sendError(403);
@@ -93,7 +92,15 @@ class SecurityConfig {
                 // 三个应用的业务页面都在首页，旧标签页的接口请求不能成为登录后的落点。
                 .oauth2Login(login -> login.defaultSuccessUrl("/", true))
                 .oidcLogout(oidc -> oidc.backChannel(Customizer.withDefaults()))
-                .logout(config -> config.logoutSuccessHandler(singleLogout))
+                .logout(config -> config.logoutSuccessHandler((request, response, authentication) -> {
+                    // Spring 已清除本地会话。只有明确选择全部退出时才结束 Keycloak 会话。
+                    if (authentication != null && "all".equals(request.getParameter("scope"))) {
+                        singleLogout.onLogoutSuccess(request, response, authentication);
+                        return;
+                    }
+                    response.sendRedirect(request.getContextPath() +
+                            (authentication == null ? "/signed-out?expired" : "/signed-out"));
+                }))
                 .build();
     }
 

@@ -25,15 +25,23 @@
     </header>
     <main id="main"><p class="loading">正在读取权限…</p></main>
 </section>
-<dialog id="logout-options" aria-labelledby="logout-title" aria-describedby="logout-description">
+<dialog id="logout-options" aria-labelledby="logout-title">
     <form method="post" th:action="@{/logout}">
-        <h2 id="logout-title">确认退出登录？</h2>
-        <p id="logout-description">本浏览器中的 ERP、OA 和统一权限中心将同时退出。</p>
-        <p id="logout-warning" hidden>尚未保存的授权修改将丢失。</p>
-        <div class="dialog-foot">
-            <button type="button" id="cancel-logout" autofocus>取消</button>
-            <button type="submit" class="primary">确认退出</button>
+        <div class="logout-head">
+            <h2 id="logout-title">退出登录</h2>
+            <button type="button" id="cancel-logout" class="plain" autofocus>取消</button>
         </div>
+        <p id="logout-warning" hidden>尚未保存的授权修改将丢失。</p>
+        <button type="submit" name="scope" value="local" aria-labelledby="local-label" aria-describedby="local-help">
+            <span><b id="local-label">仅退出当前应用</b>
+                <small id="local-help">其他应用保持登录，再次打开此应用可免密进入。</small>
+            </span>
+        </button>
+        <button type="submit" name="scope" value="all" aria-labelledby="all-label" aria-describedby="all-help">
+            <span><b id="all-label">退出全部应用</b>
+                <small id="all-help">同时退出本浏览器中的 ERP、OA 和统一权限中心。</small>
+            </span>
+        </button>
     </form>
 </dialog>
 <dialog id="dialog"></dialog>

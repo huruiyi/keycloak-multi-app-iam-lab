@@ -41,7 +41,7 @@ const dirty=()=>isMatrix() && policy && (changes().length || packageChange() || 
 function leave(){return !dirty() || confirm('本页的授权修改尚未保存，确定放弃吗？')}
 $('#logout').addEventListener('click',()=>{$('#logout-warning').hidden=!dirty()})
 window.addEventListener('beforeunload',event=>{
-    if(dirty()&&!confirmLogout.disabled){event.preventDefault();event.returnValue=true}
+    if(dirty()&&logoutForm.ariaBusy!=='true'){event.preventDefault();event.returnValue=true}
 })
 function reset(){
     draft={...original}
