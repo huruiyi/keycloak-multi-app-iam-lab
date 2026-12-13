@@ -39,7 +39,10 @@ const changes=()=>[...new Set([...Object.keys(original),...Object.keys(draft)])]
 const packageChange=()=>packs.join()!==originalPacks.join()
 const dirty=()=>isMatrix() && policy && (changes().length || packageChange() || amount!==policy.amount || policyName!==policy.name)
 function leave(){return !dirty() || confirm('本页的授权修改尚未保存，确定放弃吗？')}
-window.addEventListener('beforeunload',event=>{if(dirty()){event.preventDefault();event.returnValue=true}})
+$('#logout').addEventListener('click',()=>{$('#logout-warning').hidden=!dirty()})
+window.addEventListener('beforeunload',event=>{
+    if(dirty()&&!confirmLogout.disabled){event.preventDefault();event.returnValue=true}
+})
 function reset(){
     draft={...original}
     packs=[...originalPacks]

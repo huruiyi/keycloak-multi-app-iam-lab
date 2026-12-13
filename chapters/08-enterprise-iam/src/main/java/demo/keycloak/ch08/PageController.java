@@ -8,7 +8,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.util.UriComponentsBuilder;
 
 @Controller
 class PageController {
@@ -24,24 +23,15 @@ class PageController {
         return "index";
     }
 
-    @GetMapping("/signed-out")
-    String signedOut(Authentication auth, Model model) {
-        if (auth != null) return "redirect:/";
-        model.addAttribute("title", settings.title());
-        model.addAttribute("all", false);
-        // 本地会话已结束，此时由 Keycloak 确认是否退出整个单点登录会话。
-        model.addAttribute("logoutUrl", UriComponentsBuilder.fromUriString(settings.logoutEndpoint())
-                .queryParam("client_id", settings.appCode())
-                .queryParam("post_logout_redirect_uri", settings.signedOutUrl())
-                .build().encode().toUriString());
-        return "signed-out";
+    @GetMapping("/signed-out/all")
+    String afterLogout(Authentication auth) {
+        // 沿用已注册的登出回调，直接开始新的授权流程，不展示中间页。
+        return auth == null ? "redirect:/oauth2/authorization/keycloak" : "redirect:/";
     }
 
-    @GetMapping("/signed-out/all")
-    String signedOutAll(Authentication auth, Model model) {
-        if (auth != null) return "redirect:/";
-        model.addAttribute("all", true);
-        return "signed-out";
+    @GetMapping("/signed-out")
+    String expired(Authentication auth) {
+        return auth == null ? "signed-out" : "redirect:/";
     }
 }
 

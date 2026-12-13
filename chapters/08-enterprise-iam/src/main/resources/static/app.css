@@ -165,13 +165,11 @@ dialog::backdrop {background:#0a183d63}
 .message {max-width:480px;padding:34px;margin:70px auto}
 .message h1,.message h2 {margin:16px 0 12px}
 body.middle {min-width:0}
-.signed-out {width:480px; margin:0; padding:38px}
-.signed-out h1 {margin:20px 0 8px}
-.signed-out p {margin:0}
-.signed-out nav {display:flex; gap:12px; margin-top:24px}
-.signed-out .btn {min-height:40px; padding-inline:20px}
-#logout-options strong {color:var(--ink);margin-right:4px}
-#logout-options p {margin:10px 0}
+#logout-options {width:426px;padding:24px}
+#logout-options p {margin:10px 0 0}
+#logout-options #logout-warning {color:#ad5209}
+#logout-options .dialog-foot {padding:24px 0 0;border:0}
+#logout-options button {min-width:78px}
 #rail .search {background:#ffffff10;border-color:#ffffff21;margin-bottom:16px;color:#acbcd3}
 #rail input {color:white}
 #rail summary .ic:last-child {margin-left:auto;width:14px}

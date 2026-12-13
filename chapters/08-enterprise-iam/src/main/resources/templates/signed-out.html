@@ -1,27 +1,15 @@
 <!doctype html>
-<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-CN">
 <head>
     <meta charset="utf-8">
-    <title>退出登录</title>
-    <link rel="icon" href="/mark.svg">
+    <title>当前页面已过期</title>
     <link rel="stylesheet" href="/app.css">
 </head>
 <body class="middle">
-<main class="message signed-out">
-    <img src="/mark.svg" width="44" height="44" alt="">
-    <th:block th:if="${all}">
-        <h1>已退出全部应用</h1>
-        <p>本浏览器中的 ERP、OA 和统一权限中心已退出。重新登录任一应用后，其他应用可免密进入。</p>
-        <nav><a class="btn primary" href="/">重新登录</a></nav>
-    </th:block>
-    <th:block th:unless="${all}">
-        <h1 th:text="${param.expired != null} ? '当前应用的登录已失效' : |已退出 ${title}|"></h1>
-        <p>如果单点登录仍有效，再次进入将自动登录。要切换账号或离开共用电脑，请退出全部应用。</p>
-        <nav>
-            <a class="btn" href="/">使用单点登录</a>
-            <a class="btn primary" th:href="${logoutUrl}">退出全部应用</a>
-        </nav>
-    </th:block>
+<main class="message">
+    <h1>当前页面已过期</h1>
+    <p>本页的登录已失效，未发起新的退出请求。请重新打开应用查看当前登录状态。</p>
+    <a class="btn primary" href="/">重新打开应用</a>
 </main>
 </body>
 </html>
