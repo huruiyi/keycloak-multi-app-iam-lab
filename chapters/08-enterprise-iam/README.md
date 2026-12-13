@@ -23,6 +23,24 @@
 
 这些密码和客户端密钥只适用于本地学习。普通窗口登录管理员，隐私窗口登录业务用户，方便对照授权前后的效果。同一浏览器中的 ERP、OA 与权限中心使用本章的单点登录。普通业务角色不能进入管理台。
 
+## Keycloak 中文登录主题
+
+用隐私窗口打开 [ERP](http://localhost:18801/)、[OA](http://localhost:18802/) 或 [统一权限中心](http://localhost:18803/)，登录框会显示目标应用。已有单点登录会话时会直接进入应用。点击演示账号可填入用户名并聚焦密码框，密码需自行输入。权限中心只提供管理员快捷入口，实际访问权限仍由后端校验。
+
+![ERP 的统一登录页](docs/keycloak-login.png)
+
+本章 `demo` Realm 使用 [enterprise 主题](keycloak/themes/enterprise/login/)，继承 Keycloak 的 `base` 登录表单，保留原有认证、会话检查和登出流程。Keycloak 管理控制台及其他章节沿用原主题。
+
+- [footer.ftl](keycloak/themes/enterprise/login/footer.ftl) 定义品牌插图、应用名称和仅供本章学习使用的演示账号入口。
+- [enterprise.css](keycloak/themes/enterprise/login/resources/css/enterprise.css) 控制布局、颜色和表单样式。[中文消息](keycloak/themes/enterprise/login/messages/messages_zh_Hans.properties) 定义登录、校验和退出文案。
+- [compose.yml](compose.yml) 只读挂载主题目录并关闭主题开发缓存。修改样式或模板后刷新登录页即可查看效果，无需重新构建 Spring Boot 应用。
+
+首次启动会从 [demo-realm.json](realms/demo-realm.json) 导入主题配置。**已有数据库**可按以下步骤启用，无需删除数据卷。
+
+1. 在本章目录执行 `docker compose up -d --wait keycloak`，使主题挂载生效。
+2. 打开 [Keycloak 控制台](http://localhost:18800/ch08/admin/)，选中 `demo`，在 Realm settings → Themes 中将 Login theme 设为 `enterprise` 并保存。
+3. 在 Realm settings → Localization 中开启国际化，将支持的语言和默认语言设为简体中文（`zh-CN`）并保存。
+
 ## 单点登录、退出与切换账号
 
 在同一个浏览器窗口用 `iam-admin` 登录 [ERP](http://localhost:18801/)，从左下角依次打开 [OA](http://localhost:18802/) 和 [统一权限中心](http://localhost:18803/)。三个应用共用本章的 Keycloak 登录，只需输入一次密码。应用分别维护自己的会话和权限。

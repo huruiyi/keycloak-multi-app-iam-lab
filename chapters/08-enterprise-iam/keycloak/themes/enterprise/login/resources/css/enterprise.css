@@ -1,0 +1,115 @@
+* { box-sizing:border-box }
+:root {
+    color:#162743;
+    background:white;
+    font:15px/1.6 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;
+    --blue:#245de0;
+    --muted:#60718a;
+    --line:#d5dfed;
+}
+body,h1,h2,p,ul { margin:0 }
+button,input,select,textarea { font:inherit;color:inherit }
+button,input[type=submit] { cursor:pointer }
+a { color:var(--blue);text-decoration:none }
+a:hover { text-decoration:underline }
+:focus-visible { outline:3px solid #85acff;outline-offset:3px }
+.sr-only { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%) }
+
+/* 左侧品牌与插图，右侧为 Keycloak 原生表单。 */
+.identity {
+    position:relative;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;
+    min-height:max(640px,100vh);min-width:1000px;
+}
+#kc-header {
+    position:relative;padding:clamp(30px,3.2vw,64px);
+    color:white;overflow:hidden;
+    background:radial-gradient(ellipse at 60% 46%,#367bfc 0%,transparent 59%),
+               linear-gradient(142deg,#0d276f 0%,#194cce 48%,#123aa8 78%,#102f86);
+}
+#kc-header::before,#kc-header::after {
+    content:"";position:absolute;inset:0;pointer-events:none;
+}
+#kc-header::before {
+    background-image:linear-gradient(25deg,transparent 49.45%,#bde7ff21 50%,transparent 50.55%),
+                     linear-gradient(-25deg,transparent 49.45%,#bde7ff21 50%,transparent 50.55%);
+    background-size:116px 54px;background-position:center;
+    mask-image:linear-gradient(transparent 35%,black 61%,transparent 88%);
+}
+#kc-header::after {
+    background:radial-gradient(circle,#ebfaff80 1px,transparent 1.5px) 0 0/36px 36px;
+    mask-image:radial-gradient(ellipse at 8% 22%,#0006,transparent 37%);
+}
+#kc-header-wrapper { display:flex;align-items:center;gap:12px;font-size:21px;letter-spacing:.04em;font-weight:600 }
+#kc-header-wrapper::before {
+    content:"";width:40px;height:40px;border-radius:12px;background:url(../img/mark.svg) center/cover;
+    box-shadow:0 0 0 1px #ffffff40,0 5px 14px #0624803d;
+}
+.showcase {
+    position:absolute;inset:0 50% 0 0;display:flex;align-items:center;justify-content:center;
+    flex-direction:column;text-align:center;color:white;pointer-events:none;
+}
+.showcase img { display:block;width:min(98%,74vh,820px);min-width:430px;height:auto }
+.showcase h2 { font-weight:600;font-size:clamp(26px,2.1vw,38px);letter-spacing:.04em;margin-top:18px }
+.showcase ul { padding:0;list-style:none;display:flex;color:#dae9ff;margin-top:12px;align-items:center }
+.showcase li+li::before { content:"";display:inline-block;height:13px;border-left:1px solid #9bc4ff85;margin:0 18px;vertical-align:-1px }
+
+/* 登录、退出确认及异常页共用相同的内容宽度。 */
+.panel { display:flex;flex-direction:column;align-self:center;justify-self:center;width:min(76%,404px);padding:48px 0 }
+#kc-page-title { font-size:32px;line-height:1.4;font-weight:650;letter-spacing:.02em }
+.destination { margin-top:10px;color:var(--muted) }
+.destination strong { color:var(--blue);font-weight:550;margin-left:3px }
+#kc-content { order:1;margin-top:32px }
+.field { margin-bottom:21px }
+.field:last-child,.settings { margin-bottom:0 }
+label { display:inline-block;font-size:15px;font-weight:550;margin-bottom:8px }
+/* 常见的单行校验错误显示在预留的行间距内，较长的提示仍能撑开布局。 */
+#kc-form-login .field:has(> #username) { margin-bottom:33px }
+#username + .validation { line-height:22px;margin-bottom:-28px }
+.control {
+    width:100%;height:49px;padding:0 14px;border:1px solid #cbd6e5;border-radius:9px;
+    background-color:white;transition:border-color .14s,box-shadow .14s;
+}
+.control:hover { border-color:#90a7c6 }
+.control:focus { outline:0;border-color:#497ff2;box-shadow:0 0 0 3px #3375ff1c }
+.control[aria-invalid=true] { border-color:#d5535c }
+.validation { display:block;font-size:14px;color:#be293c;margin-top:6px }
+.password-group { position:relative }
+.password-group input { padding-right:50px }
+.visibility {
+    position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;
+    border:0;border-radius:6px;background:none;display:grid;place-items:center;color:#687991;
+}
+.visibility:hover { background:#eff4ff;color:var(--blue) }
+.eye,.eye-off { width:20px;height:20px;display:block;background:currentColor;mask:url(../img/eye.svg) center/contain no-repeat }
+.eye-off { mask-image:url(../img/eye-off.svg) }
+#kc-form-buttons { margin-top:30px }
+.button {
+    display:inline-flex;align-items:center;justify-content:center;
+    border:1px solid var(--line);border-radius:9px;padding:0 18px;min-height:48px;font-size:16px;
+    background:white;font-weight:600;
+}
+.primary { width:100%;color:white;background:var(--blue);border-color:transparent;box-shadow:0 4px 10px #275fe027 }
+.primary:hover { background:#164fcf }
+.primary:active { background:#1043b7 }
+.primary:disabled { opacity:.68;cursor:wait }
+#kc-login { letter-spacing:.28em;text-indent:.28em }
+#kc-username { display:flex;align-items:baseline;justify-content:space-between;gap:16px }
+#kc-attempted-username { font-size:21px;overflow-wrap:anywhere }
+.notice { padding:12px 14px;margin-bottom:18px;border-radius:8px;background:#edf4ff;color:#1d51b7;font-size:14px }
+.alert-error { background:#fff1f1;color:#ac2038 }
+.alert-warning { background:#fff6dd;color:#8d4b08 }
+.alert-success { background:#e4f8f2;color:#11644d }
+.instruction { color:var(--muted);margin-bottom:18px;overflow-wrap:anywhere }
+#kc-info-message,#kc-info { margin-top:20px }
+.settings:has(input,a) { display:flex;justify-content:space-between;font-size:14px }
+
+.examples { order:2;margin-top:32px;padding-top:22px;border-top:1px solid #e4eaf3;font-size:14px }
+.examples>div { display:flex;align-items:center;gap:10px }
+.examples strong { font-weight:550 }
+.examples span { font-size:13px;color:var(--muted) }
+.accounts { margin-top:12px }
+.accounts button {
+    border:1px solid #dbe4f3;border-radius:7px;background:#f6f9fe;
+    color:#37506f;font-size:14px;font-weight:500;padding:5px 15px;
+}
+.accounts button:hover { color:#164fcf;background:#eef4ff;border-color:#92b5ff }

@@ -1,6 +1,10 @@
 {
   "realm": "demo",
   "displayName": "企业应用 · 统一登录",
+  "loginTheme": "enterprise",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["zh-CN"],
+  "defaultLocale": "zh-CN",
   "enabled": true,
   "sslRequired": "none",
   "registrationAllowed": false,

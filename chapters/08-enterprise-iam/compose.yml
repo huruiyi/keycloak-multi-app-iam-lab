@@ -32,7 +32,12 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
-    command: ["start-dev", "--import-realm"]
+    command:
+      - start-dev
+      - --import-realm
+      - --spi-theme--static-max-age=-1
+      - --spi-theme--cache-themes=false
+      - --spi-theme--cache-templates=false
     depends_on:
       postgres:
         condition: service_healthy
@@ -54,6 +59,7 @@ services:
       - "127.0.0.1:18800:8080"
     volumes:
       - ./realms:/opt/keycloak/data/import:ro
+      - ./keycloak/themes/enterprise:/opt/keycloak/themes/enterprise:ro
     healthcheck:
       test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3; head -n 1 <&3 | grep -q '200'"]
       interval: 5s
