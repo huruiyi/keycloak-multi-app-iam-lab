@@ -60,8 +60,8 @@
    ```
    用户名：testuser（3-20字符，字母数字下划线）
    邮箱：testuser@example.com
-   密码：password123（至少6字符）
-   确认密码：password123（必须匹配）
+   密码：testuser（至少6字符）
+   确认密码：testuser（必须匹配）
    ```
 
 3. **提交注册**
@@ -539,8 +539,8 @@ ORDER BY date DESC;
    ```
    用户名: testuser123
    邮箱: testuser123@example.com
-   密码: password123
-   确认密码: password123
+   密码: testuser123
+   确认密码: testuser123
    ```
 
 3. **提交注册**
@@ -622,7 +622,7 @@ class UserServiceTest {
         User user = new User();
         user.setUsername("testuser");
         user.setEmail("test@example.com");
-        user.setPassword("password123");
+        user.setPassword("testuser");
         
         assertDoesNotThrow(() -> userService.register(user));
     }
@@ -632,7 +632,7 @@ class UserServiceTest {
         User user = new User();
         user.setUsername("existinguser");
         user.setEmail("existing@example.com");
-        user.setPassword("password123");
+        user.setPassword("existinguser");
         
         assertThrows(RuntimeException.class, () -> userService.register(user));
     }
@@ -653,7 +653,7 @@ class UserControllerIntegrationTest {
         mockMvc.perform(post("/users/register")
                 .param("username", "newuser")
                 .param("email", "new@example.com")
-                .param("password", "password123"))
+                .param("password", "newuser"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/users/registration-success"));
     }

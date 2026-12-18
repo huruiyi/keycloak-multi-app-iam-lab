@@ -1,5 +1,7 @@
 # Keycloak 单点登录与单点登出完整实现
 
+[GitHub 登录](docs/GITHUB_LOGIN_SETUP.md) · [管理 API](docs/KEYCLOAK_ADMIN_SETUP.md) · [用户注册](docs/REGISTRATION_GUIDE.md)
+
 > 🤖 **AI 生成项目** - 本项目由 Kiro AI 助手协助开发，旨在提供完整的 Keycloak SSO/SLO 学习示例
 
 基于 Spring Boot 3 和 Keycloak 的单点登录（SSO）和单点登出（SLO）完整演示项目，包含两个独立的 Spring Boot 应用。
@@ -70,6 +72,8 @@ sso-demo/
 │
 ├── app-b/                          # 应用 B（端口 20000，结构同 app-a）
 │
+├── docs/                       # 登录、注册和管理 API 指南
+├── infrastructure/             # keycloak/clients、postgres、nginx 和 hosts
 ├── scripts/                    # 批处理脚本目录
 │   ├── start-app-a.bat        # 启动 App A
 │   ├── start-app-b.bat        # 启动 App B
@@ -83,6 +87,8 @@ sso-demo/
 ```
 
 ## 快速开始
+
+[客户端配置](infrastructure/keycloak/clients/) · [数据库脚本](infrastructure/postgres/) · [Nginx 配置](infrastructure/nginx/nginx.conf) · [hosts 示例](infrastructure/hosts/hosts.txt)
 
 ### 前置要求
 
