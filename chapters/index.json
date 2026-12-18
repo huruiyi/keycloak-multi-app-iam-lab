@@ -1,0 +1,42 @@
+[
+  {
+    "number": 1,
+    "dir": "01-local-login",
+    "title": "单应用表单登录"
+  },
+  {
+    "number": 2,
+    "dir": "02-independent-login",
+    "title": "双应用独立登录"
+  },
+  {
+    "number": 3,
+    "dir": "03-sso",
+    "title": "OIDC 单点登录、用户映射、单点登出"
+  },
+  {
+    "number": 4,
+    "dir": "04-app-authorization",
+    "title": "SSO 与应用独立授权"
+  },
+  {
+    "number": 5,
+    "dir": "05-multitenant",
+    "title": "统一用户中心与多租户"
+  },
+  {
+    "number": 6,
+    "dir": "06-permission-center",
+    "title": "集中授权与用户生命周期"
+  },
+  {
+    "number": 7,
+    "dir": "07-identity-isolation",
+    "title": "Realm、企业 IdP 与 Organizations"
+  },
+  {
+    "number": 8,
+    "dir": "08-enterprise-iam",
+    "title": "企业级权限管理"
+  }
+]

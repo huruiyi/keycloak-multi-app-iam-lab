@@ -1,5 +1,7 @@
 # Spring Boot + Keycloak 企业身份与权限实战
 
+[章节清单](chapters/index.json)
+
 `spring-boot-keycloak-iam-lab` 通过八个独立项目演示企业身份与访问管理（IAM）。从单应用登录开始，逐步实现单点登录与登出、多租户隔离和统一授权，最后在 ERP 和 OA 中实践菜单、按钮、接口、字段和数据范围控制。
 
 ```powershell
@@ -13,20 +15,22 @@ cd spring-boot-keycloak-iam-lab
 
 ## 同时启动和测试八章
 
-在仓库根目录用 PowerShell 5.1 或更高版本运行 [script/chapters.ps1](script/chapters.ps1)。
+在仓库根目录用 PowerShell 5.1 或更高版本运行 [scripts/chapters.ps1](scripts/chapters.ps1)。
 
 ```powershell
-.\script\chapters.ps1 up
+.\scripts\chapters.ps1 up
 ```
+
+只运行部分章节时，可在 up、test 或 down 后附加 `-Chapters 1,3`。章节目录以 [清单](chapters/index.json) 为准，脚本会先核对目录是否齐全。各章使用独立的 `10.237.N.0/24` 网络，N 为章节数字。例如第 03 章可在启动前设置环境变量 `IAM_CH03_SUBNET` 覆盖默认值。
 
 脚本先检查宿主机端口、Compose 项目名、网络、数据卷、应用 Cookie 名和 Keycloak 路径是否重复，再并行构建并启动八章。每个应用的登录入口和会话 Cookie 验证成功后会输出一行 `OK`，共 18 行。第 03 至 08 章还会校验登录跳转是否到达本章的 Keycloak Realm。
 
 | 常用操作 | 在仓库根目录执行 |
 |:--|:--|
-| 再次检查所有登录入口 | `.\script\chapters.ps1 test` |
+| 再次检查所有登录入口 | `.\scripts\chapters.ps1 test` |
 | 查看各章运行状态 | `docker compose ls` |
 | 单独停止第 03 章 | `docker compose -f chapters/03-sso/compose.yml down` |
-| 停止全部八章并保留数据 | `.\script\chapters.ps1 down` |
+| 停止全部八章并保留数据 | `.\scripts\chapters.ps1 down` |
 
 宿主机共使用 24 个端口。第 01 章使用 `18101`，第 02 章使用 `18201`、`18202`，第 03 至 08 章分别使用 `18300–18302`、`18400–18402`、`18500–18502`、`18600–18603`、`18700–18703`、`18800–18803`。各章的 PostgreSQL 只在本章 Docker 网络内监听 `5432`。应用通过独立的宿主机端口映射到各自容器的 `8080`。
 
@@ -48,7 +52,7 @@ cd spring-boot-keycloak-iam-lab
 
 ## 单独开发和运行一章
 
-可以将任意一个章节目录单独复制到仓库外，或在 IDE 中直接打开该章的 `pom.xml`。每章自带 `src/`、`infra/`、`Dockerfile`、`compose.yml` 和本章所需的 Realm 配置。章内多个应用使用本章的同一份构建产物，由 Compose 分别配置客户端、数据库和会话。
+可以将任意一个章节目录单独复制到仓库外，或在 IDE 中直接打开该章的 `pom.xml`。每章自带 `src/`、`infrastructure/`、`Dockerfile`、`compose.yml` 和本章所需的 Realm 配置。章内多个应用使用本章的同一份构建产物，由 Compose 分别配置客户端、数据库和会话。
 
 以第 03 章为例，在仓库根目录进入章节并启动。
 

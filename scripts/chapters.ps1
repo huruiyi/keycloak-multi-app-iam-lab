@@ -2,12 +2,19 @@
 param(
     [Parameter(Mandatory, Position = 0)]
     [ValidateSet('up', 'test', 'down')]
-    [string] $Action
+    [string] $Action,
+    [int[]] $Chapters
 )
 
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
-$files = Get-ChildItem -Path (Join-Path $repositoryRoot 'chapters/*/compose.yml') -File | Sort-Object FullName
+$catalog = Get-Content -LiteralPath (Join-Path $repositoryRoot 'chapters/index.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$files = foreach ($item in $catalog) {
+    if ($item.dir -notmatch '^[0-9]{2}-[a-z0-9-]+$') { throw "Invalid chapter: $($item.dir)" }
+    Get-Item -LiteralPath (Join-Path $repositoryRoot "chapters/$($item.dir)/compose.yml")
+}
+$discovered = @(Get-ChildItem -Path (Join-Path $repositoryRoot 'chapters/*/compose.yml') -File)
+if (Compare-Object @($discovered.FullName) @($files.FullName)) { throw 'Update chapters/index.json to match the chapter directories.' }
 if (!$files) { throw 'No chapter compose.yml files found.' }
 
 # Check the resolved Compose configuration before starting any projects.
@@ -39,7 +46,13 @@ function Get-ChapterConfig([string] $ComposeFile) {
     }
 }
 
-$chapters = foreach ($file in $files) {
+if ($Chapters) {
+    foreach ($id in $Chapters) {
+        if ($id -notin $catalog.number) { throw "Unknown chapter $id" }
+    }
+    $files = $files | Where-Object { [int]$_.Directory.Name.Split('-')[0] -in $Chapters }
+}
+$definitions = foreach ($file in $files) {
     $config = Get-ChapterConfig $file.FullName
     $name = $config.name
     Register-ChapterResource "project $name" $file.Directory.Name
@@ -124,8 +137,8 @@ $runChapter = {
     }
 }
 
-Write-Host "Docker Compose $Action - $($chapters.Count) independent chapters"
-$jobs = foreach ($chapter in $chapters) {
+Write-Host "Docker Compose $Action - $($definitions.Count) independent chapters"
+$jobs = foreach ($chapter in $definitions) {
     Start-Job -Name $chapter.Name -ScriptBlock $runChapter -ArgumentList $chapter, $Action
 }
 Receive-Job -Job $jobs -Wait -ErrorAction Continue

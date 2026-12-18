@@ -6,7 +6,7 @@
 
 ## 启动
 
-在本目录执行 `docker compose up --build -d`。首次启动时需要等 Keycloak 导入 Realm 和三个应用启动。可以在仓库根目录执行 `.\script\chapters.ps1 test` 检查全部已启动章节的登录入口。独立开发使用 JDK 21 和 `mvn clean verify`。
+在本目录执行 `docker compose up --build -d`。首次启动时需要等 Keycloak 导入 Realm 和三个应用启动。可以在仓库根目录执行 `.\scripts\chapters.ps1 test` 检查全部已启动章节的登录入口。独立开发使用 JDK 21 和 `mvn clean verify`。
 
 使用 `localhost` 打开下表中的地址。Keycloak 的回调地址按该主机名配置。执行 `docker compose down` 会保留数据。预置账号和数据库由首次启动初始化，后续启动沿用修改结果。
 
@@ -29,13 +29,13 @@
 
 ![ERP 的统一登录页](docs/keycloak-login.png)
 
-本章 `demo` Realm 使用 [enterprise 主题](keycloak/themes/enterprise/login/)，继承 Keycloak 的 `base` 登录表单，保留原有认证、会话检查和登出流程。Keycloak 管理控制台及其他章节沿用原主题。
+本章 `demo` Realm 使用 [enterprise 主题](infrastructure/keycloak/themes/enterprise/login/)，继承 Keycloak 的 `base` 登录表单，保留原有认证、会话检查和登出流程。Keycloak 管理控制台及其他章节沿用原主题。
 
-- [footer.ftl](keycloak/themes/enterprise/login/footer.ftl) 定义品牌插图、应用名称和仅供本章学习使用的演示账号入口。
-- [enterprise.css](keycloak/themes/enterprise/login/resources/css/enterprise.css) 控制布局、颜色和表单样式。[中文消息](keycloak/themes/enterprise/login/messages/messages_zh_Hans.properties) 定义登录、校验和退出文案。
+- [footer.ftl](infrastructure/keycloak/themes/enterprise/login/footer.ftl) 定义品牌插图、应用名称和仅供本章学习使用的演示账号入口。
+- [enterprise.css](infrastructure/keycloak/themes/enterprise/login/resources/css/enterprise.css) 控制布局、颜色和表单样式。[中文消息](infrastructure/keycloak/themes/enterprise/login/messages/messages_zh_Hans.properties) 定义登录、校验和退出文案。
 - [compose.yml](compose.yml) 只读挂载主题目录并关闭主题开发缓存。修改样式或模板后刷新登录页即可查看效果，无需重新构建 Spring Boot 应用。
 
-首次启动会从 [demo-realm.json](realms/demo-realm.json) 导入主题配置。**已有数据库**可按以下步骤启用，无需删除数据卷。
+首次启动会从 [demo-realm.json](infrastructure/keycloak/realms/demo-realm.json) 导入主题配置。**已有数据库**可按以下步骤启用，无需删除数据卷。
 
 1. 在本章目录执行 `docker compose up -d --wait keycloak`，使主题挂载生效。
 2. 打开 [Keycloak 控制台](http://localhost:18800/ch08/admin/)，选中 `demo`，在 Realm settings → Themes 中将 Login theme 设为 `enterprise` 并保存。

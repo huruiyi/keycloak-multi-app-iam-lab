@@ -23,7 +23,7 @@ services:
       DEMO_DATABASES: "erp oa iam keycloak"
     volumes:
       - postgres-data:/var/lib/postgresql
-      - ./infra/init-databases.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
+      - ./infrastructure/postgres/init-databases.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "chapter_admin", "-d", "postgres"]
       interval: 3s
@@ -58,8 +58,8 @@ services:
     ports:
       - "127.0.0.1:18800:8080"
     volumes:
-      - ./realms:/opt/keycloak/data/import:ro
-      - ./keycloak/themes/enterprise:/opt/keycloak/themes/enterprise:ro
+      - ./infrastructure/keycloak/realms:/opt/keycloak/data/import:ro
+      - ./infrastructure/keycloak/themes/enterprise:/opt/keycloak/themes/enterprise:ro
     healthcheck:
       test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3; head -n 1 <&3 | grep -q '200'"]
       interval: 5s
@@ -133,3 +133,9 @@ services:
 
 volumes:
   postgres-data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: "${IAM_CH08_SUBNET:-10.237.8.0/24}"

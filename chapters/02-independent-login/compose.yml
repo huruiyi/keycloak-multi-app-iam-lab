@@ -20,7 +20,7 @@ services:
       DEMO_DATABASES: "app_a app_b"
     volumes:
       - postgres-data:/var/lib/postgresql
-      - ./infra/init-databases.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
+      - ./infrastructure/postgres/init-databases.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "chapter_admin", "-d", "postgres"]
       interval: 3s
@@ -59,3 +59,9 @@ services:
 
 volumes:
   postgres-data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: "${IAM_CH02_SUBNET:-10.237.2.0/24}"
