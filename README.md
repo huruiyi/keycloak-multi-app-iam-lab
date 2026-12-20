@@ -1,4 +1,4 @@
-# Keycloak 单点登录与单点登出完整实现
+# Keycloak SSO / SLO Lab · Spring Boot 3 单点登录与单点登出
 
 [GitHub 登录](docs/GITHUB_LOGIN_SETUP.md) · [管理 API](docs/KEYCLOAK_ADMIN_SETUP.md) · [用户注册](docs/REGISTRATION_GUIDE.md)
 
