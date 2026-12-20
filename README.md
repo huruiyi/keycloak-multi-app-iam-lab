@@ -1,12 +1,12 @@
-# Spring Boot + Keycloak 企业身份与权限实战
+# Keycloak Multi-App IAM Lab · Spring Boot 多应用身份与权限实战
 
 [章节清单](chapters/index.json)
 
-`spring-boot-keycloak-iam-lab` 通过八个独立项目演示企业身份与访问管理（IAM）。从单应用登录开始，逐步实现单点登录与登出、多租户隔离和统一授权，最后在 ERP 和 OA 中实践菜单、按钮、接口、字段和数据范围控制。
+`keycloak-multi-app-iam-lab` 通过八个独立项目演示企业身份与访问管理（IAM）。从单应用登录开始，逐步实现单点登录与登出、多租户隔离和统一授权，最后在 ERP 和 OA 中实践菜单、按钮、接口、字段和数据范围控制。
 
 ```powershell
-git clone https://github.com/huruiyi/spring-boot-keycloak-iam-lab.git
-cd spring-boot-keycloak-iam-lab
+git clone https://github.com/huruiyi/keycloak-multi-app-iam-lab.git
+cd keycloak-multi-app-iam-lab
 ```
 
 每章都是独立的 Spring Boot **4.2.0** 项目，使用 Java 21、PostgreSQL **18** 和 Docker Compose。第 03 至 08 章使用 Keycloak **26.8.2**。各章拥有独立的项目名、端口、网络、数据卷和浏览器会话。
