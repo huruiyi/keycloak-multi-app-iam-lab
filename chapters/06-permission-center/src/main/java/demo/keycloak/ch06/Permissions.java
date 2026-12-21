@@ -8,54 +8,40 @@ import java.util.Set;
 
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-@Repository
+@Service
 @Profile("center")
 class Permissions {
+    private final PermissionMapper mapper;
+
+    Permissions(PermissionMapper mapper) {
+        this.mapper = mapper;
+    }
+
     static final String READ = "records:read";
     static final String APPROVE = "records:approve";
-    private final JdbcClient jdbc;
-
-    Permissions(JdbcClient jdbc) {
-        this.jdbc = jdbc;
-    }
 
     Access access(String subject, long tenantId, String app) {
         Set<Role> roles = new LinkedHashSet<>();
         Map<String, Scope> permissions = new LinkedHashMap<>();
         Set<Menu> menus = new LinkedHashSet<>();
-        jdbc.sql("""
-                select r.code, r.name, p.permission_code, p.data_scope, m.label, m.href
-                from sys_user_role g join sys_role r on r.app_code = g.app_code and r.code = g.role_code
-                join sys_role_permission p on p.app_code = r.app_code and p.role_code = r.code
-                left join sys_menu m on m.permission_code = p.permission_code
-                where g.subject = :subject and g.tenant_id = :tenant and g.app_code = :app
-                order by r.code, p.permission_code
-                """).param("subject", subject).param("tenant", tenantId).param("app", app)
-                .query((rs, row) -> {
-                    roles.add(new Role(rs.getString("code"), rs.getString("name")));
-                    String permission = rs.getString("permission_code");
-                    var scope = Scope.valueOf(rs.getString("data_scope"));
-                    permissions.merge(permission, scope, (previous, current) ->
-                            previous.compareTo(current) >= 0 ? previous : current);
-                    if (rs.getString("href") != null) {
-                        menus.add(new Menu(permission, rs.getString("label"), rs.getString("href")));
-                    }
-                    return row;
-                }).list();
+        for (var row : mapper.access(subject, tenantId, app)) {
+            roles.add(new Role(row.code(), row.name()));
+            String permission = row.permissionCode();
+            var scope = Scope.valueOf(row.dataScope());
+            permissions.merge(permission, scope, (previous, current) ->
+                    previous.compareTo(current) >= 0 ? previous : current);
+            if (row.href() != null) {
+                menus.add(new Menu(permission, row.label(), row.href()));
+            }
+        }
         return new Access(List.copyOf(roles), Map.copyOf(permissions), List.copyOf(menus));
     }
 
     List<Role> catalog(String app) {
-        return jdbc.sql("""
-                select r.code, r.name from sys_role r
-                where r.app_code = :app and exists (
-                    select 1 from sys_role_permission p where p.app_code = r.app_code and p.role_code = r.code
-                ) order by r.code
-                """).param("app", app).query(Role.class).list();
+        return mapper.catalog(app);
     }
 
     boolean change(String subject, long tenantId, String app, String role, boolean grant) {
@@ -63,15 +49,7 @@ class Permissions {
         if (grant && catalog(app).stream().noneMatch(entry -> entry.code().equals(role))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "该角色不存在或在所选应用中没有权限");
         }
-        String sql = grant ? """
-                insert into sys_user_role (subject, tenant_id, app_code, role_code)
-                values (:subject, :tenant, :app, :role) on conflict do nothing
-                """ : """
-                delete from sys_user_role where subject = :subject and tenant_id = :tenant
-                    and app_code = :app and role_code = :role
-                """;
-        return jdbc.sql(sql).param("subject", subject).param("tenant", tenantId).param("app", app)
-                .param("role", role).update() > 0;
+        return (grant ? mapper.grant(subject, tenantId, app, role) : mapper.revoke(subject, tenantId, app, role)) > 0;
     }
 
     enum Scope {

@@ -6,54 +6,41 @@ import java.util.Map;
 import java.util.ArrayList;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-@Repository
+@Service
 @org.springframework.context.annotation.Profile("center")
 class Directory {
-    private final JdbcClient jdbc;
+    private final DirectoryMapper mapper;
 
-    Directory(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+    Directory(DirectoryMapper mapper) {
+        this.mapper = mapper;
     }
 
+
     Profile activeProfile(String subject) {
-        return jdbc.sql("""
-                select id, keycloak_user_id, username, real_name, email, phone, status, administrator
-                from sys_user where keycloak_user_id = :subject and status = 'ACTIVE'
-                """).param("subject", subject).query(Profile.class).optional()
+        return mapper.profile(subject)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "业务账号未开通或已停用"));
     }
 
     UserContext context(String subject) {
         Profile profile = activeProfile(subject);
         Map<Long, Tenant> tenants = new LinkedHashMap<>();
-        jdbc.sql("""
-                select t.id, t.tenant_code, t.tenant_name, o.id as org_id, o.parent_id, o.org_name, o.org_type
-                from sys_user_tenant m
-                join sys_tenant t on t.id = m.tenant_id
-                left join sys_user_org a on a.tenant_id = m.tenant_id and a.user_id = m.user_id
-                left join sys_org o on o.tenant_id = a.tenant_id and o.id = a.org_id
-                where m.user_id = :id and t.status = 'ACTIVE'
-                    and (t.expire_time is null or t.expire_time > now())
-                order by t.id, o.id
-                """).param("id", profile.id()).query((rs, row) -> {
-            long tenantId = rs.getLong("id");
+        for (var row : mapper.tenants(profile.id())) {
+            long tenantId = row.id();
             Tenant tenant = tenants.get(tenantId);
             if (tenant == null) {
-                tenant = new Tenant(tenantId, rs.getString("tenant_code"), rs.getString("tenant_name"),
+                tenant = new Tenant(tenantId, row.tenantCode(), row.tenantName(),
                         new ArrayList<>());
                 tenants.put(tenantId, tenant);
             }
-            Long orgId = rs.getObject("org_id", Long.class);
+            Long orgId = row.orgId();
             if (orgId != null) {
-                tenant.organizations().add(new Organization(orgId, rs.getObject("parent_id", Long.class),
-                        rs.getString("org_name"), rs.getString("org_type")));
+                tenant.organizations().add(new Organization(orgId, row.parentId(),
+                        row.orgName(), row.orgType()));
             }
-            return tenantId;
-        }).list();
+        }
         return new UserContext(profile, List.copyOf(tenants.values()));
     }
 

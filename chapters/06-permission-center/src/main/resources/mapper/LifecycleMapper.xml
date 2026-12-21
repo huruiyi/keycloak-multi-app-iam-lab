@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="demo.keycloak.ch06.LifecycleMapper">
+    <insert id="addOrganization">
+        insert into sys_user_org values (#{user}, #{tenant}, #{org}) on conflict do nothing
+    </insert>
+
+    <delete id="removeOrganization">
+        delete from sys_user_org where user_id = #{user} and tenant_id = #{tenant} and org_id = #{org}
+    </delete>
+
+    <select id="accounts" resultType="demo.keycloak.ch06.Directory$Profile">
+        select id, keycloak_user_id, username, real_name, email, phone, status, administrator
+        from sys_user order by id
+    </select>
+
+    <select id="tenants" resultType="demo.keycloak.ch06.LifecycleService$TenantOption">
+        select id, tenant_name as name from sys_tenant order by id
+    </select>
+
+    <select id="organizations" resultType="demo.keycloak.ch06.LifecycleService$OrganizationOption">
+        select tenant_id, id, org_name as name from sys_org order by tenant_id, id
+    </select>
+
+    <select id="memberships" resultType="demo.keycloak.ch06.LifecycleService$Membership">
+        select u.keycloak_user_id as subject, u.username, t.tenant_name, t.id as tenant_id,
+        string_agg(o.org_name, '、' order by o.id) as organizations
+        from sys_user_tenant m join sys_user u on u.id = m.user_id join sys_tenant t on t.id = m.tenant_id
+        left join sys_user_org a on a.user_id = m.user_id and a.tenant_id = m.tenant_id
+        left join sys_org o on o.tenant_id = a.tenant_id and o.id = a.org_id
+        group by u.id, t.id order by u.id, t.id
+    </select>
+
+    <select id="grants" resultType="demo.keycloak.ch06.LifecycleService$Grant">
+        select g.subject, u.username, g.tenant_id, t.tenant_name, g.app_code, g.role_code, r.name as role_name,
+        reading.data_scope as read_scope, approval.data_scope as approve_scope
+        from sys_user_role g
+        join sys_user u on u.keycloak_user_id = g.subject
+        join sys_tenant t on t.id = g.tenant_id
+        join sys_role r on r.app_code = g.app_code and r.code = g.role_code
+        left join sys_role_permission reading on reading.app_code = r.app_code
+        and reading.role_code = r.code and reading.permission_code = 'records:read'
+        left join sys_role_permission approval on approval.app_code = r.app_code
+        and approval.role_code = r.code and approval.permission_code = 'records:approve'
+        order by u.id, g.tenant_id, g.app_code, g.role_code
+    </select>
+
+    <select id="events" resultType="demo.keycloak.ch06.LifecycleService$Event">
+        select actor_subject, target_subject, action, detail, created_at
+        from audit_event order by id desc limit 50
+    </select>
+
+    <insert id="createAccount">
+        insert into sys_user (keycloak_user_id, username, real_name, email, status)
+        values (#{subject}, #{username}, #{name}, #{email}, 'DISABLED')
+    </insert>
+
+    <update id="updateProfile">
+        update sys_user set real_name = #{name}, email = #{email}, phone = #{phone} where keycloak_user_id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        update sys_user set status = #{status} where id = #{id}
+    </update>
+
+    <delete id="clearRoles">
+        delete from sys_user_role where subject = #{id}
+    </delete>
+
+    <delete id="clearTenants">
+        delete from sys_user_tenant where user_id = #{id}
+    </delete>
+
+    <select id="organizationExists" resultType="boolean">
+        select exists(select 1 from sys_tenant t where t.id = #{tenant}
+        and (#{org} = 0 or exists (select 1 from sys_org o where o.tenant_id = t.id and o.id = #{org})))
+    </select>
+
+    <insert id="addTenant">
+        insert into sys_user_tenant values (#{user}, #{tenant}) on conflict do nothing
+    </insert>
+
+    <delete id="removeTenantRoles">
+        delete from sys_user_role where subject = #{user} and tenant_id = #{tenant}
+    </delete>
+
+    <delete id="removeTenant">
+        delete from sys_user_tenant where user_id = #{user} and tenant_id = #{tenant}
+    </delete>
+
+    <select id="isMember" resultType="boolean">
+        select exists(select 1 from sys_user_tenant where user_id = #{user} and tenant_id = #{tenant})
+    </select>
+
+    <select id="profile" resultType="demo.keycloak.ch06.Directory$Profile">
+        select id, keycloak_user_id, username, real_name, email, phone, status, administrator
+        from sys_user where keycloak_user_id = #{subject}
+    </select>
+
+    <insert id="audit">
+        insert into audit_event (actor_subject, target_subject, action, detail) values (#{actor}, #{target}, #{action}, #{detail})
+    </insert>
+</mapper>

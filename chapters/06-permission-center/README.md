@@ -6,12 +6,12 @@
 
 本章预置账号的初始密码与用户名相同，仅供本地学习。
 
-| 登录入口 | 用户名 | 初始密码 | 测试内容 |
-|:--|:--|:--|:--|
-| [App A](http://localhost:18601/)、[App B](http://localhost:18602/) | `zhangsan` | `zhangsan` | 切换北辰科技和海岳集团，检查两个应用的授权范围 |
-| [App A](http://localhost:18601/)、[App B](http://localhost:18602/) | `lisi` | `lisi` | 查看北辰科技和远山商贸的单据，验证普通用户权限 |
-| [权限中心](http://localhost:18603/) | `iam-admin` | `iam-admin` | 在「用户与统一授权」中管理用户、分配角色并查看审计记录 |
-| [Keycloak 控制台](http://localhost:18600/ch06/admin/) | `admin` | `admin` | 查看 `demo` Realm 的用户和客户端 |
+| 系统（点击访问） | 端口 | 入口 | 账户 | 初始密码 | 可访问页面与用途 |
+|:--|:--|:--|:--|:--|:--|
+| [App A](http://localhost:18601/)、[App B](http://localhost:18602/) | 18601、18602 | [/](http://localhost:18601/)、[/](http://localhost:18602/) | `zhangsan` | `zhangsan` | 切换北辰科技和海岳集团，检查两个应用的授权范围 |
+| [App A](http://localhost:18601/)、[App B](http://localhost:18602/) | 18601、18602 | [/](http://localhost:18601/)、[/](http://localhost:18602/) | `lisi` | `lisi` | 查看北辰科技和远山商贸的单据，验证普通用户权限 |
+| [权限中心](http://localhost:18603/) | 18603 | [/](http://localhost:18603/) | `iam-admin` | `iam-admin` | 在「用户与统一授权」中管理用户、分配角色并查看审计记录 |
+| [Keycloak 控制台](http://localhost:18600/ch06/admin/) | 18600 | [/ch06/admin/](http://localhost:18600/ch06/admin/) | `admin` | `admin` | 查看 `demo` Realm 的用户和客户端 |
 
 ## 测试步骤
 
@@ -45,3 +45,7 @@
 ## 单独开发
 
 用 JDK 21 和 Maven 打开本目录的 [pom.xml](pom.xml)。[应用源码](src/main/java/demo/keycloak/ch06/) 和 [页面、配置与 SQL](src/main/resources/) 都在本章内。运行 `mvn clean verify` 可生成 `target/chapter-06-permission-center-1.0.0.jar`。修改后再次执行 `docker compose up --build -d` 即可运行本章的新版本。
+
+## 持久层与回归
+
+RecordMapper.xml 让列表、审核和重复审核检查复用相同的数据范围。越界单据按不存在处理。自定义 SQL 位于 src/main/resources/mapper。执行 mvn clean test 和 mvn clean package，再启动本章并按上表验证。
