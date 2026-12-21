@@ -12,8 +12,9 @@ try {
         await fetch(o)
           .then((r) => r.ok)
           .catch(() => false)
-      )
+      ) {
         break;
+      }
       await new Promise((r) => setTimeout(r, 400));
     }
   }
@@ -22,7 +23,9 @@ try {
     ctx.setDefaultTimeout(7500);
     const a = await ctx.newPage(),
       b = await ctx.newPage();
-    for (const p of [a, b]) p.on('framenavigated', (f) => console.log(new URL(f.url()).pathname));
+    for (const p of [a, b]) {
+      p.on('framenavigated', (f) => console.log(new URL(f.url()).pathname));
+    }
     await a.goto(first + '/oauth2/authorization/keycloak');
     await a.fill('#username', SSO_TEST_USERNAME);
     await a.fill('#password', SSO_TEST_PASSWORD);
@@ -30,8 +33,9 @@ try {
     await a.waitForURL(first + '/home');
     await b.goto(second + '/oauth2/authorization/keycloak');
     await b.waitForURL(second + '/home');
-    for (const o of origins)
+    for (const o of origins) {
       assert.equal((await (await ctx.request.get(o + '/api/session/status')).json()).authenticated, true);
+    }
     await a.click('form[action="/logout"] button');
     await a.waitForURL(first + '/logout-success');
     const terminated = await ctx.request.get(second + '/api/session/status', {

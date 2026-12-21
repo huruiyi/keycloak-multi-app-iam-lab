@@ -1,11 +1,18 @@
 let checking = false;
 async function checkAuthStatus() {
-  if (checking) return;
+  if (checking) {
+    return;
+  }
   checking = true;
   try {
-    const response = await fetch('/api/session/status', { cache: 'no-store' });
-    if (response.status === 401 || (response.ok && (await response.json()).authenticated === false))
+    const response = await fetch('/api/session/status', { cache: 'no-store', redirect: 'manual' });
+    if (
+      response.type === 'opaqueredirect' ||
+      response.status === 401 ||
+      (response.ok && (await response.json()).authenticated === false)
+    ) {
       location.replace('/');
+    }
   } catch {
     // 暂时断网不能证明会话已结束，恢复焦点或下次轮询时重试。
   } finally {
@@ -14,11 +21,15 @@ async function checkAuthStatus() {
 }
 if (location.pathname === '/home' || location.pathname.startsWith('/home/')) {
   window.addEventListener('pageshow', (e) => {
-    if (e.persisted) void checkAuthStatus();
+    if (e.persisted) {
+      void checkAuthStatus();
+    }
   });
   window.addEventListener('focus', () => setTimeout(checkAuthStatus, 2000));
   window.addEventListener('storage', (e) => {
-    if (e.key === 'logout_signal' && e.newValue === 'true') location.replace('/');
+    if (e.key === 'logout_signal' && e.newValue === 'true') {
+      location.replace('/');
+    }
   });
   setTimeout(() => setInterval(checkAuthStatus, 30000), 10000);
 }

@@ -32,7 +32,9 @@ for (const [source, outputs] of Object.entries(targets)) {
       const text =
         '// Generated from frontend/' + source + ' by pnpm run build\n' + code.replaceAll('\r', '');
       if (check) {
-        if (readFileSync(file, 'utf8').replaceAll('\r', '') !== text) throw Error('请重新构建 ' + file);
+        if (readFileSync(file, 'utf8').replaceAll('\r', '') !== text) {
+          throw Error('请重新构建 ' + file);
+        }
       } else {
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, text);

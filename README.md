@@ -728,3 +728,8 @@ pnpm run test:session
 ```
 
 类型检查同时比对已提交的脚本。会话测试用 Playwright 拦截网络请求，需本机有 Chromium（可用 `pnpm exec playwright install chromium` 安装）。启动实验环境后再用 `pnpm test` 验证真实登录流程。按钮可见性仅用于交互提示，最终授权由服务端执行。
+
+
+## 工程验收入口
+
+双应用会话回归使用 Playwright 模拟响应。跨应用真实注销另在服务就绪后执行 pnpm test。在仓库根目录运行 `pwsh -File scripts/check-project.ps1`。使用 PowerShell 7，先按项目说明安装前端依赖。脚本按目录执行静态检查、离线测试和适用的构建，任一命令失败即停止。不会自动启动或停止实验服务。

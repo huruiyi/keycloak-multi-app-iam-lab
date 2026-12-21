@@ -10,13 +10,18 @@ try {
     let status = 200;
     await context.route('**/*', (route) => {
       const path = new URL(route.request().url()).pathname;
-      if (path === '/api/session/status')
+      if (path === '/api/session/status' && status === 302) {
+        return route.fulfill({ status, headers: { location: '/' } });
+      }
+      if (path === '/api/session/status') {
         return status === 0 ? route.abort() : route.fulfill({ status, json: { authenticated: true } });
-      if (path === '/session.js')
+      }
+      if (path === '/session.js') {
         return route.fulfill({
           contentType: 'text/javascript',
           body: readFileSync(app + '/src/main/resources/static/js/session.js'),
         });
+      }
       return route.fulfill({ contentType: 'text/html', body: '<script src="/session.js"></script>' });
     });
     const a = await context.newPage(),
@@ -30,6 +35,10 @@ try {
     await a.evaluate(() => signalLogout());
     await b.waitForURL(url);
     status = 401;
+    await a.evaluate(() => checkAuthStatus());
+    await a.waitForURL(url);
+    status = 302;
+    await a.goto(url + 'home');
     await a.evaluate(() => checkAuthStatus());
     await a.waitForURL(url);
     await context.close();
