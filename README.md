@@ -1421,3 +1421,18 @@ Token 主要用于传递可信的身份和授权信息。大量动态业务信�
 在仓库根目录执行 pnpm install --frozen-lockfile 和 pnpm exec playwright install chromium。启动目标章节后运行 pnpm test 8，数字可换为 1 至 8。检查基于未调整过权限的教学账户和初始样例数据，登录会建立会话，首次登录可能按原逻辑映射本地账户。
 
 仅在隔离的样例库中追加 --write-fixtures。CH01、02 新增并审核示例单据。CH08 验证错误导入整批回滚、新建、审批和配置版本冲突，会推进配置版本并写审计。请勿对需要保留原状态的库执行写入测试。
+
+## 前端开发与会话回归
+
+保留服务端模板和原有 Maven 启动方式。修改 `frontend/` 中的 TypeScript 后在仓库根目录执行以下命令。构建生成的浏览器脚本随项目提交，映射见 [targets.json](frontend/targets.json)。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run lint
+pnpm run format:check
+pnpm run build
+pnpm run typecheck
+pnpm run test:session
+```
+
+类型检查同时比对已提交的脚本。会话测试用 Playwright 拦截网络请求，需本机有 Chromium（可用 `pnpm exec playwright install chromium` 安装）。启动实验环境后再用 `pnpm test` 验证真实登录流程。按钮可见性仅用于交互提示，最终授权由服务端执行。

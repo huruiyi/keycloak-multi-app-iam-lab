@@ -1,0 +1,13 @@
+{
+  "roles.ts": [
+    "chapters/04-app-authorization/src/main/resources/static/roles.js",
+    "chapters/05-multitenant/src/main/resources/static/roles.js"
+  ],
+  "authorization.ts": ["chapters/06-permission-center/src/main/resources/static/authorization.js"],
+  "examples.ts": [
+    "chapters/08-enterprise-iam/infrastructure/keycloak/themes/enterprise/login/resources/js/examples.js"
+  ],
+  "admin.ts": ["chapters/08-enterprise-iam/src/main/resources/static/admin.js"],
+  "business.ts": ["chapters/08-enterprise-iam/src/main/resources/static/business.js"],
+  "ui.ts": ["chapters/08-enterprise-iam/src/main/resources/static/ui.js"]
+}

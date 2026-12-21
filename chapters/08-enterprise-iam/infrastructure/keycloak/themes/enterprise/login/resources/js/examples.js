@@ -1,3 +1,5 @@
+// Generated from frontend/examples.ts by pnpm run build
+"use strict";
 const username = document.querySelector('#kc-form-login #username');
 const password = document.querySelector('#kc-form-login #password');
 if (username && password && !username.readOnly && !username.disabled) {

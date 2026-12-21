@@ -1,6 +1,8 @@
+// Generated from frontend/roles.ts by pnpm run build
+"use strict";
 const grantForm = document.querySelector('form.row');
 if (grantForm) {
-    const {target, role, grant} = grantForm.elements;
+    const { target, role, grant } = grantForm.elements;
     function updateGrant() {
         grant.disabled = !target.value || !role.value;
     }
