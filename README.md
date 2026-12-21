@@ -733,3 +733,9 @@ pnpm run test:session
 ## 工程验收入口
 
 双应用会话回归使用 Playwright 模拟响应。跨应用真实注销另在服务就绪后执行 pnpm test。在仓库根目录运行 `pwsh -File scripts/check-project.ps1`。使用 PowerShell 7，先按项目说明安装前端依赖。脚本按目录执行静态检查、离线测试和适用的构建，任一命令失败即停止。不会自动启动或停止实验服务。
+
+### 双应用会话检查
+
+用新浏览器上下文访问任一应用的 `/api/session/status`，匿名响应为 `authenticated=false`，不应创建会话 Cookie。时间字段在没有会话时为 null。接口声明 `Cache-Control: no-store`。个人页在网络恢复时重新检查状态，单次请求最多等待 8 秒。网络故障本身不会触发退出。
+
+在容器中运行 Keycloak、在宿主机上运行两个应用时，后台退出地址必须从 Keycloak 容器可达。Docker Desktop 可在实验客户端上把后台回调主机改为 `host.docker.internal`，端口仍为 10000 和 20000。浏览器登录和退出跳转仍使用 localhost。分别由 A、B 发起退出，核对另一应用不再显示原用户。客户端密钥和测试口令仅通过本地环境提供。

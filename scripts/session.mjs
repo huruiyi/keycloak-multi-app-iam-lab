@@ -32,6 +32,9 @@ try {
       await b.evaluate(() => checkAuthStatus());
       assert.equal(b.url(), url + 'home');
     }
+    const request = b.waitForRequest('**/api/session/status');
+    await b.evaluate(() => window.dispatchEvent(new Event('online')));
+    await request;
     await a.evaluate(() => signalLogout());
     await b.waitForURL(url);
     status = 401;

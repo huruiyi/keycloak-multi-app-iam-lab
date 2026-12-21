@@ -26,6 +26,10 @@ try {
     for (const p of [a, b]) {
       p.on('framenavigated', (f) => console.log(new URL(f.url()).pathname));
     }
+    const anonymous = await ctx.request.get(first + '/api/session/status');
+    assert.equal((await anonymous.json()).authenticated, false);
+    assert.match(anonymous.headers()['cache-control'], /no-store/);
+    assert.equal((await ctx.cookies(first)).length, 0);
     await a.goto(first + '/oauth2/authorization/keycloak');
     await a.fill('#username', SSO_TEST_USERNAME);
     await a.fill('#password', SSO_TEST_PASSWORD);

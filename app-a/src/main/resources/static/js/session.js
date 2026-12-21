@@ -7,7 +7,11 @@ async function checkAuthStatus() {
     }
     checking = true;
     try {
-        const response = await fetch('/api/session/status', { cache: 'no-store', redirect: 'manual' });
+        const response = await fetch('/api/session/status', {
+            cache: 'no-store',
+            redirect: 'manual',
+            signal: AbortSignal.timeout(8000),
+        });
         if (response.type === 'opaqueredirect' ||
             response.status === 401 ||
             (response.ok && (await response.json()).authenticated === false)) {
@@ -27,6 +31,7 @@ if (location.pathname === '/home' || location.pathname.startsWith('/home/')) {
             void checkAuthStatus();
         }
     });
+    window.addEventListener('online', checkAuthStatus);
     window.addEventListener('focus', () => setTimeout(checkAuthStatus, 2000));
     window.addEventListener('storage', (e) => {
         if (e.key === 'logout_signal' && e.newValue === 'true') {
