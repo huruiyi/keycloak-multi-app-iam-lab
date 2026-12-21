@@ -3,6 +3,7 @@ package demo.keycloak.ch06;
 import demo.keycloak.ch06.DemoApplication.Settings;
 import demo.keycloak.ch06.Directory.UserContext;
 import demo.keycloak.ch06.Permissions.Access;
+
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.core.Authentication;
@@ -25,22 +26,43 @@ class CenterClient {
     }
 
     Decision authorize(Authentication authentication, Long tenantId) {
-        var authorized = authorizedClients.authorize(OAuth2AuthorizeRequest.withClientRegistrationId("keycloak")
-                .principal(authentication).build());
+        var authorized =
+                authorizedClients.authorize(
+                        OAuth2AuthorizeRequest.withClientRegistrationId("keycloak")
+                                .principal(authentication)
+                                .build());
         if (authorized == null) {
             throw new BusinessException(BusinessException.Kind.LOGIN_REQUIRED, "需要重新登录");
         }
         try {
-            return client.get().uri(builder -> {
-                        builder.path("/internal/context");
-                        if (tenantId != null) {
-                            builder.queryParam("tenantId", tenantId);
-                        }
-                        return builder.build();
-                    })
-                    .headers(headers -> headers.setBearerAuth(authorized.getAccessToken().getTokenValue()))
-                    .retrieve().body(Decision.class);
+            var result =
+                    client.get()
+                            .uri(
+                                    builder -> {
+                                        builder.path("/internal/context");
+                                        if (tenantId != null) {
+                                            builder.queryParam("tenantId", tenantId);
+                                        }
+                                        return builder.build();
+                                    })
+                            .headers(
+                                    headers ->
+                                            headers.setBearerAuth(
+                                                    authorized.getAccessToken().getTokenValue()))
+                            .retrieve()
+                            .body(Decision.class);
+            if (result == null
+                    || result.directory() == null
+                    || result.access() == null
+                    || result.directory().tenants() == null
+                    || result.access().permissions() == null) {
+                throw new BusinessException(BusinessException.Kind.UPSTREAM, "权限中心未返回有效决策");
+            }
+            return result;
         } catch (RestClientResponseException error) {
+            if (error.getStatusCode().value() == 401) {
+                throw new BusinessException(BusinessException.Kind.LOGIN_REQUIRED, "登录已过期，请重新登录");
+            }
             if (error.getStatusCode().value() == 403) {
                 throw new BusinessException(BusinessException.Kind.DENIED, "用户中心拒绝访问");
             }

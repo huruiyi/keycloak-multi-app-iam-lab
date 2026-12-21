@@ -1,6 +1,7 @@
 package demo.keycloak.ch06;
 
 import org.apache.ibatis.annotations.Mapper;
+
 import java.util.List;
 
 @Mapper
@@ -9,6 +10,12 @@ interface DirectoryMapper {
 
     List<Membership> tenants(long id);
 
-    record Membership(long id, String tenantCode, String tenantName, Long orgId, Long parentId,
-                      String orgName, String orgType) {}
+    record Membership(
+            long id,
+            String tenantCode,
+            String tenantName,
+            Long orgId,
+            Long parentId,
+            String orgName,
+            String orgType) {}
 }

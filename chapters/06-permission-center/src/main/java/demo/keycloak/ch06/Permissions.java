@@ -1,13 +1,13 @@
 package demo.keycloak.ch06;
 
-import java.util.List;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
-
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
+
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @Profile("center")
@@ -29,8 +29,10 @@ class Permissions {
             roles.add(new Role(row.code(), row.name()));
             String permission = row.permissionCode();
             var scope = Scope.valueOf(row.dataScope());
-            permissions.merge(permission, scope, (previous, current) ->
-                    previous.compareTo(current) >= 0 ? previous : current);
+            permissions.merge(
+                    permission,
+                    scope,
+                    (previous, current) -> previous.compareTo(current) >= 0 ? previous : current);
             if (row.href() != null) {
                 menus.add(new Menu(permission, row.label(), row.href()));
             }
@@ -47,11 +49,16 @@ class Permissions {
         if (grant && catalog(app).stream().noneMatch(entry -> entry.code().equals(role))) {
             throw new BusinessException(BusinessException.Kind.INVALID, "该角色不存在或在所选应用中没有权限");
         }
-        return (grant ? mapper.grant(subject, tenantId, app, role) : mapper.revoke(subject, tenantId, app, role)) > 0;
+        return (grant
+                        ? mapper.grant(subject, tenantId, app, role)
+                        : mapper.revoke(subject, tenantId, app, role))
+                > 0;
     }
 
     enum Scope {
-        OWN("仅本人"), ORGANIZATION("所属组织"), TENANT("整个租户");
+        OWN("仅本人"),
+        ORGANIZATION("所属组织"),
+        TENANT("整个租户");
 
         private final String label;
 

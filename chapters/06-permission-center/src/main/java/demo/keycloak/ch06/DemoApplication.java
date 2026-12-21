@@ -13,9 +13,17 @@ public class DemoApplication {
     }
 
     @ConfigurationProperties("demo")
-    record Settings(String appCode, String sessionCookie, String title, String publicUrl, String issuer,
-                    String keycloakUrl, String realm, String clientSecret,
-                    String centerUrl, String adminSecret) {
+    record Settings(
+            String appCode,
+            String sessionCookie,
+            String title,
+            String publicUrl,
+            String issuer,
+            String keycloakUrl,
+            String realm,
+            String clientSecret,
+            String centerUrl,
+            String adminSecret) {
         String oidcEndpoint(String endpoint) {
             return keycloakUrl + "/realms/" + realm + "/protocol/openid-connect/" + endpoint;
         }

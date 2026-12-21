@@ -3,6 +3,7 @@ package demo.keycloak.ch06;
 import demo.keycloak.ch06.AppController.View;
 import demo.keycloak.ch06.DemoApplication.Settings;
 import demo.keycloak.ch06.Permissions.Access;
+
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -35,8 +36,17 @@ class CenterController {
     View me(Authentication authentication, @RequestParam(required = false) Long userId) {
         var context = directory.context(authentication.getName());
         var profile = context.profile();
-        var view = new View(profile.keycloakUserId(), profile.id(), profile.username(), profile.realName(),
-                context, null, 0, Access.EMPTY, null);
+        var view =
+                new View(
+                        profile.keycloakUserId(),
+                        profile.id(),
+                        profile.username(),
+                        profile.realName(),
+                        context,
+                        null,
+                        0,
+                        Access.EMPTY,
+                        null);
         view.requirePageScope(userId, null, null);
         return view;
     }

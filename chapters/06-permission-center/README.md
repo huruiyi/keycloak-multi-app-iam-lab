@@ -49,3 +49,7 @@
 ## 持久层与回归
 
 RecordMapper.xml 让列表、审核和重复审核检查复用相同的数据范围。越界单据按不存在处理。自定义 SQL 位于 src/main/resources/mapper。执行 mvn clean test 和 mvn clean package，再启动本章并按上表验证。
+
+## 错误响应复测
+
+在本章运行 `mvn clean test`。`ErrorContractTest` 模拟上游返回 502，验证响应保留状态码并隐藏内部地址。`MapperTest` 加载本章的 Mapper XML，核对接口和语句映射。权限中心返回 401 时提示重新登录，403 表示已登录但无权访问。
