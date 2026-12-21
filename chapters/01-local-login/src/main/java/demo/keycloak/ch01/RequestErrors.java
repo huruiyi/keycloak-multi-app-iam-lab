@@ -11,10 +11,11 @@ import org.springframework.web.servlet.ModelAndView;
 @ControllerAdvice
 class RequestErrors {
     static ResponseStatusException response(BusinessException error) {
-        var status = switch (error.kind) {
-            case DENIED -> HttpStatus.FORBIDDEN;
-            case MISSING -> HttpStatus.NOT_FOUND;
-        };
+        var status =
+                switch (error.kind) {
+                    case DENIED -> HttpStatus.FORBIDDEN;
+                    case MISSING -> HttpStatus.NOT_FOUND;
+                };
         return new ResponseStatusException(status, error.getMessage(), error);
     }
 
@@ -33,12 +34,21 @@ class RequestErrors {
         var view = new ModelAndView("request-error");
         view.setStatus(error.getStatusCode());
         view.addObject("status", error.getStatusCode().value());
-        view.addObject("reason", error.getReason());
+        view.addObject("reason", publicReason(error));
         return view;
     }
 
     @ExceptionHandler(value = ResponseStatusException.class, produces = "application/json")
     ResponseEntity<ProblemDetail> json(ResponseStatusException error) {
-        return ResponseEntity.status(error.getStatusCode()).body(error.getBody());
+        var body =
+                error.getStatusCode().is5xxServerError()
+                        ? ProblemDetail.forStatusAndDetail(
+                                error.getStatusCode(), publicReason(error))
+                        : error.getBody();
+        return ResponseEntity.status(error.getStatusCode()).body(body);
+    }
+
+    private static String publicReason(ResponseStatusException error) {
+        return error.getStatusCode().is5xxServerError() ? "服务暂时不可用，请稍后重试。" : error.getReason();
     }
 }

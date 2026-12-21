@@ -1,10 +1,12 @@
 package demo.keycloak.ch01;
 
-import java.util.List;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 
 import demo.keycloak.ch01.Permissions.Scope;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 class BusinessStore {
@@ -17,10 +19,14 @@ class BusinessStore {
     }
 
     Account requireEnabled(String subject) {
-        return java.util.Optional.ofNullable(accounts.selectOne(Wrappers.<AccountEntity>lambdaQuery()
-                        .eq(AccountEntity::getSubject, subject)
-                        .eq(AccountEntity::getEnabled, true))).map(Account::from)
-                .orElseThrow(() -> new BusinessException(BusinessException.Kind.DENIED, "应用账号未开通或已停用"));
+        return java.util.Optional.ofNullable(
+                        accounts.selectOne(
+                                Wrappers.<AccountEntity>lambdaQuery()
+                                        .eq(AccountEntity::getSubject, subject)
+                                        .eq(AccountEntity::getEnabled, true)))
+                .map(Account::from)
+                .orElseThrow(
+                        () -> new BusinessException(BusinessException.Kind.DENIED, "应用账号未开通或已停用"));
     }
 
     List<BusinessRecord> records(String subject, Scope scope) {
@@ -47,7 +53,12 @@ class BusinessStore {
 
     record Account(long id, String subject, String username, String realName, boolean enabled) {
         static Account from(AccountEntity row) {
-            return new Account(row.getId(), row.getSubject(), row.getUsername(), row.getRealName(), row.getEnabled());
+            return new Account(
+                    row.getId(),
+                    row.getSubject(),
+                    row.getUsername(),
+                    row.getRealName(),
+                    row.getEnabled());
         }
     }
 

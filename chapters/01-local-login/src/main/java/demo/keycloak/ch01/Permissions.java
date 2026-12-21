@@ -1,12 +1,12 @@
 package demo.keycloak.ch01;
 
-import java.util.List;
+import org.springframework.stereotype.Service;
+
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-import org.springframework.stereotype.Service;
 
 @Service
 class Permissions {
@@ -28,8 +28,11 @@ class Permissions {
             String permission = row.permissionCode();
             if (permission != null) {
                 var scope = Scope.valueOf(row.dataScope());
-                permissions.merge(permission, scope, (previous, current) ->
-                        previous.compareTo(current) >= 0 ? previous : current);
+                permissions.merge(
+                        permission,
+                        scope,
+                        (previous, current) ->
+                                previous.compareTo(current) >= 0 ? previous : current);
             }
             if (row.href() != null) {
                 menus.add(new Menu(permission, row.label(), row.href()));
@@ -38,7 +41,11 @@ class Permissions {
         return new Access(List.copyOf(roles), Map.copyOf(permissions), List.copyOf(menus));
     }
 
-    enum Scope { OWN, ORGANIZATION, TENANT }
+    enum Scope {
+        OWN,
+        ORGANIZATION,
+        TENANT
+    }
 
     record Role(String code, String name) {}
 
