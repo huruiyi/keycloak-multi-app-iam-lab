@@ -6,12 +6,12 @@
 
 本章预置账号的初始密码与用户名相同，仅供本地学习。
 
-| 登录入口 | 用户名 | 初始密码 | 测试内容 |
-|:--|:--|:--|:--|
-| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | `zhangsan` | `zhangsan` | 切换北辰科技和海岳集团，比较可审核的单据 |
-| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | `lisi` | `lisi` | 以普通用户身份访问北辰科技和远山商贸 |
-| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | `iam-admin` | `iam-admin` | 未分配租户，登录后可看到「当前账号没有可用租户」 |
-| [Keycloak 控制台](http://localhost:18500/ch05/admin/) | `admin` | `admin` | 查看 `demo` Realm 的用户和客户端 |
+| 系统（点击访问） | 端口 | 入口 | 账户 | 初始密码 | 可访问页面与用途 |
+|:--|:--|:--|:--|:--|:--|
+| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | 18501、18502 | [/](http://localhost:18501/)、[/](http://localhost:18502/) | `zhangsan` | `zhangsan` | 切换北辰科技和海岳集团，比较可审核的单据 |
+| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | 18501、18502 | [/](http://localhost:18501/)、[/](http://localhost:18502/) | `lisi` | `lisi` | 以普通用户身份访问北辰科技和远山商贸 |
+| [App A](http://localhost:18501/)、[App B](http://localhost:18502/) | 18501、18502 | [/](http://localhost:18501/)、[/](http://localhost:18502/) | `iam-admin` | `iam-admin` | 未分配租户，登录后可看到「当前账号没有可用租户」 |
+| [Keycloak 控制台](http://localhost:18500/ch05/admin/) | 18500 | [/ch05/admin/](http://localhost:18500/ch05/admin/) | `admin` | `admin` | 查看 `demo` Realm 的用户和客户端 |
 
 ## 测试步骤
 
@@ -43,3 +43,7 @@
 ## 单独开发
 
 用 JDK 21 和 Maven 打开本目录的 [pom.xml](pom.xml)。[应用源码](src/main/java/demo/keycloak/ch05/) 和 [页面、配置与 SQL](src/main/resources/) 都在本章内。运行 `mvn clean verify` 可生成 `target/chapter-05-multitenant-1.0.0.jar`。修改后再次执行 `docker compose up --build -d` 即可运行本章的新版本。
+
+## 持久层与回归
+
+RecordMapper.xml 让列表、审核和重复审核检查复用相同的数据范围。越界单据按不存在处理。业务 SQL 位于 src/main/resources/mapper。目录库使用独立的只读账号和 src/main/resources/directory/DirectoryMapper.xml。执行 mvn clean test 和 mvn clean package，再启动本章并按上表验证。

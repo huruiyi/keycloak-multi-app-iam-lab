@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="demo.keycloak.ch05.PermissionMapper">
+    <select id="access" resultType="demo.keycloak.ch05.PermissionMapper$GrantRow">
+        select r.code, r.name, p.permission_code, p.data_scope, m.label, m.href
+        from sys_user_role g join sys_role r on r.app_code = g.app_code and r.code = g.role_code
+        left join sys_role_permission p on p.app_code = r.app_code and p.role_code = r.code
+        left join sys_menu m on m.permission_code = p.permission_code
+        where g.subject = #{subject} and g.tenant_id = #{tenant} and g.app_code = #{app}
+        order by r.code, p.permission_code
+    </select>
+
+    <select id="assignedRoles" resultType="demo.keycloak.ch05.PermissionMapper$Assignment">
+        select g.subject, r.code, r.name
+        from sys_user_role g join sys_role r on r.app_code = g.app_code and r.code = g.role_code
+        where g.tenant_id = #{tenant} and g.app_code = #{app}
+        order by g.subject, r.code
+    </select>
+
+    <select id="catalog" resultType="demo.keycloak.ch05.Permissions$Role">
+        select code, name from sys_role where app_code = #{app} order by code
+    </select>
+
+    <insert id="grant">
+        insert into sys_user_role (subject, tenant_id, app_code, role_code)
+        values (#{subject}, #{tenant}, #{app}, #{role}) on conflict do nothing
+    </insert>
+
+    <delete id="revoke">
+        delete from sys_user_role where subject = #{subject} and tenant_id = #{tenant}
+        and app_code = #{app} and role_code = #{role}
+    </delete>
+</mapper>
