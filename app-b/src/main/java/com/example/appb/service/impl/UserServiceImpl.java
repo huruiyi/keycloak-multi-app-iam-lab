@@ -1,55 +1,44 @@
 package com.example.appb.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.example.appb.dto.RegistrationRequest;
 import com.example.appb.mapper.UserMapper;
 import com.example.appb.model.User;
 import com.example.appb.service.KeycloakService;
 import com.example.appb.service.UserService;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
+@RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
-
-    @Autowired
-    private UserMapper userMapper;
-    
-    @Autowired
-    private KeycloakService keycloakService;
-    
-    @Autowired
-    private BCryptPasswordEncoder passwordEncoder;
+    private final UserMapper userMapper;
+    private final KeycloakService keycloakService;
+    private final BCryptPasswordEncoder passwordEncoder;
+    private final TransactionTemplate transactions;
 
     @Override
-    @Transactional
-    public void register(User user) {
-        // 1. 检查本地数据库中用户名是否已存在
-        QueryWrapper<User> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("username", user.getUsername());
-        if (userMapper.selectCount(queryWrapper) > 0) {
-            throw new RuntimeException("用户名或邮箱已存在，请使用其他用户名和邮箱");
+    public void register(RegistrationRequest request) {
+        if (!request.valid()) {
+            throw new IllegalArgumentException("注册信息无效");
         }
-        
-        // 2. 加密密码用于本地数据库存储
-        String encodedPassword = passwordEncoder.encode(user.getPassword());
-        
-        // 3. 在Keycloak中创建用户（使用原始密码）
-        // 如果用户名或邮箱已存在，createKeycloakUser会抛出异常
-        String keycloakUserId = keycloakService.createKeycloakUser(
-            user.getUsername(), 
-            user.getEmail(), 
-            user.getPassword()  // Keycloak使用原始密码，它会自己加密
-        );
-        
-        // 4. 保存Keycloak用户ID到本地用户实体
-        user.setKeycloakUserId(keycloakUserId);
-        
-        // 5. 设置加密后的密码用于本地数据库
-        user.setPassword(encodedPassword);
-        
-        // 6. 在本地数据库保存用户信息
-        userMapper.insert(user);
+        if (userMapper.exists(Wrappers.<User>lambdaQuery()
+                .eq(User::getUsername, request.username()).or().eq(User::getEmail, request.email()))) {
+            throw new DuplicateKeyException("用户已存在");
+        }
+        User user = new User();
+        user.setUsername(request.username());
+        user.setEmail(request.email());
+        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setKeycloakUserId(keycloakService.createKeycloakUser(
+                request.username(), request.email(), request.password()));
+        transactions.executeWithoutResult(status -> {
+            if (userMapper.insert(user) != 1) {
+                throw new IllegalStateException("用户关联失败");
+            }
+        });
     }
 }

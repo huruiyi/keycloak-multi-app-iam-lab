@@ -2,7 +2,7 @@ package com.example.appa.service;
 
 import com.example.appa.mapper.UserMapper;
 import com.example.appa.model.User;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -16,8 +16,8 @@ public class UserAssociationService {
      * 通过Keycloak用户ID查找本地用户
      */
     public User findUserByKeycloakId(String keycloakUserId) {
-        QueryWrapper<User> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("keycloak_user_id", keycloakUserId);
+        LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(User::getKeycloakUserId, keycloakUserId);
         return userMapper.selectOne(queryWrapper);
     }
 
@@ -25,8 +25,8 @@ public class UserAssociationService {
      * 通过用户名查找本地用户
      */
     public User findUserByUsername(String username) {
-        QueryWrapper<User> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("username", username);
+        LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(User::getUsername, username);
         return userMapper.selectOne(queryWrapper);
     }
 

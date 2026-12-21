@@ -1,7 +1,7 @@
 package com.example.appa.service;
 
-import com.example.appa.model.User;
+import com.example.appa.dto.RegistrationRequest;
 
 public interface UserService {
-    void register(User user);
+    void register(RegistrationRequest request);
 }

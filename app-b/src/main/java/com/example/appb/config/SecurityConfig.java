@@ -26,9 +26,9 @@ public class SecurityConfig {
 
         http
             .authorizeHttpRequests(authorize -> authorize
-                .requestMatchers("/", "/error", "/webjars/**", "/logout", "/logout-success", 
+                .requestMatchers("/", "/error", "/webjars/**", "/logout", "/logout-success",
                                 "/logout/connect/back-channel/keycloak", "/api/session/status",
-                                "/users/register", "/users/registration-success", "/users/test-keycloak").permitAll()
+                                "/users/register", "/users/registration-success").permitAll()
                 .requestMatchers("/home", "/home/**").authenticated()
                 .anyRequest().authenticated()
             )
@@ -41,7 +41,7 @@ public class SecurityConfig {
                 .logoutSuccessHandler(logoutSuccessHandler)
                 .invalidateHttpSession(true)
                 .clearAuthentication(true)
-                .deleteCookies("JSESSIONID", "SESSION")
+                .deleteCookies("APP_B_SESSION")
                 .logoutUrl("/logout")
                 .permitAll()
             )
@@ -87,9 +87,11 @@ public class SecurityConfig {
     }
 
     @Bean
-    public JwtDecoder jwtDecoder() {
-        String jwkSetUri = "http://localhost:8080/realms/fairy.vip/protocol/openid-connect/certs";
-        return new LogoutTokenJwtDecoder(jwkSetUri);
+    public JwtDecoder jwtDecoder(
+            @org.springframework.beans.factory.annotation.Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwkSetUri,
+            @org.springframework.beans.factory.annotation.Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,
+            @org.springframework.beans.factory.annotation.Value("${spring.security.oauth2.client.registration.keycloak.client-id}") String clientId) {
+        return new LogoutTokenJwtDecoder(jwkSetUri, issuer, clientId);
     }
 
     @Bean

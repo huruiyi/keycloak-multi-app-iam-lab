@@ -1,7 +1,7 @@
 package com.example.appb.service;
 
-import com.example.appb.model.User;
+import com.example.appb.dto.RegistrationRequest;
 
 public interface UserService {
-    void register(User user);
+    void register(RegistrationRequest request);
 }

@@ -16,11 +16,17 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 public class LogoutTokenJwtDecoder implements JwtDecoder {
 
     private final JwtDecoder delegate;
+    private final String clientId;
 
-    public LogoutTokenJwtDecoder(String jwkSetUri) {
-        this.delegate = NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
+    public LogoutTokenJwtDecoder(String jwkSetUri, String issuer, String clientId) {
+        this.clientId = clientId;
+        var decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
                 .jwtProcessorCustomizer(this::customizeJwtProcessor)
                 .build();
+        decoder.setJwtValidator(new org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator<>(
+                new org.springframework.security.oauth2.jwt.JwtTimestampValidator(),
+                new org.springframework.security.oauth2.jwt.JwtIssuerValidator(issuer)));
+        this.delegate = decoder;
     }
 
     private void customizeJwtProcessor(JWTProcessor<SecurityContext> jwtProcessor) {
@@ -36,6 +42,23 @@ public class LogoutTokenJwtDecoder implements JwtDecoder {
 
     @Override
     public Jwt decode(String token) throws JwtException {
-        return delegate.decode(token);
+        Jwt jwt = delegate.decode(token);
+        validate(jwt, clientId);
+        return jwt;
+    }
+
+    static void validate(Jwt jwt, String clientId) {
+        var now = java.time.Instant.now();
+        var events = jwt.getClaims().get("events");
+        if (jwt.getAudience() == null || !jwt.getAudience().contains(clientId)
+                || jwt.getIssuedAt() == null || jwt.getIssuedAt().isBefore(now.minusSeconds(300))
+                || jwt.getIssuedAt().isAfter(now.plusSeconds(60))
+                || !org.springframework.util.StringUtils.hasText(jwt.getId())
+                || jwt.hasClaim("nonce")
+                || !(events instanceof java.util.Map<?, ?> map)
+                || !(map.get("http://schemas.openid.net/event/backchannel-logout") instanceof java.util.Map)
+                || !(jwt.getClaims().get("sid") instanceof String sid) || sid.isBlank()) {
+            throw new org.springframework.security.oauth2.jwt.BadJwtException("Invalid logout notification");
+        }
     }
 }

@@ -1,10 +1,10 @@
-# Keycloak SSO / SLO Lab · Spring Boot 3 单点登录与单点登出
+# Keycloak SSO / SLO Lab · Spring Boot 4 单点登录与单点登出
 
-[GitHub 登录](docs/GITHUB_LOGIN_SETUP.md) · [管理 API](docs/KEYCLOAK_ADMIN_SETUP.md) · [用户注册](docs/REGISTRATION_GUIDE.md)
+[GitHub 登录](docs/GitHub登录配置.md) · [管理 API](docs/管理接口配置.md) · [用户注册](docs/用户注册指南.md)
 
 > 🤖 **AI 生成项目** - 本项目由 Kiro AI 助手协助开发，旨在提供完整的 Keycloak SSO/SLO 学习示例
 
-基于 Spring Boot 3 和 Keycloak 的单点登录（SSO）和单点登出（SLO）完整演示项目，包含两个独立的 Spring Boot 应用。
+基于 Spring Boot 4 和 Keycloak 的单点登录（SSO）和单点登出（SLO）完整演示项目，包含两个独立的 Spring Boot 应用。
 
 ## 项目特性
 
@@ -121,6 +121,15 @@ sudo nano /etc/hosts
 
 ### 3. 启动应用
 
+启动前分别设置 APP_A_CLIENT_SECRET 和 APP_B_CLIENT_SECRET，值取自各自客户端的凭据页。默认 KEYCLOAK_URL 为 http://localhost:8080。使用已有外部数据库时显式指定 APP_A_DB_URL、APP_A_DB_USER、APP_A_DB_PASSWORD 和 B 的同名变量。默认使用本机 PostgreSQL 5432 的 db1、db2 和 postgres 用户。新库分别执行 infrastructure/postgres 下对应脚本，已有库先核对结构。只有注册及管理接口需要 KEYCLOAK_ADMIN_USERNAME、KEYCLOAK_ADMIN_PASSWORD。
+
+系统（点击访问） | 端口 | 入口 | 账户 | 初始密码 | 可访问页面与用途
+--- | --- | --- | --- | --- | ---
+[应用 A](http://localhost:10000/) | 10000 | [个人页](http://localhost:10000/home) | fairy.vip 用户 | 创建时自定 | 登录、查看会话、发起退出
+[应用 B](http://localhost:20000/) | 20000 | [个人页](http://localhost:20000/home) | 同一用户 | 同上 | 验证免登录与单点退出
+[Keycloak](http://localhost:8080/) | 8080 | [控制台](http://localhost:8080/admin/) | 管理员 | 部署时设定 | 管理客户端与用户
+
+
 **方式一：使用批处理脚本（Windows）**
 ```bash
 # 启动 App A
@@ -223,96 +232,11 @@ spring:
             issuer-uri: http://localhost:8080/realms/fairy.vip
 ```
 
-### 2. 单点登出（SLO）
+### 2. 单点登出
 
-**工作原理**:
-- 使用 Keycloak 的 Backchannel Logout 机制
-- 用户在任一应用退出时，Keycloak 向所有应用发送登出通知
-- 应用收到通知后，使本地会话失效
+两个应用各用独立的会话 Cookie。登录成功后 OAuth2LoginSuccessHandler 将 subject 和 sid 一同注册到 SessionRegistry。两个客户端均需开启 Backchannel logout session required。Keycloak 在容器中运行时，回调地址中的 localhost 要改为容器可达的应用主机地址。
 
-**实现步骤**:
-
-#### 步骤 1: 会话注册
-
-`OAuth2LoginSuccessHandler.java` - 登录成功时注册会话到 SessionRegistry:
-```java
-@Override
-public void onAuthenticationSuccess(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    Authentication authentication) {
-    OidcUser oidcUser = (OidcUser) authentication.getPrincipal();
-    String userId = oidcUser.getSubject();
-
-    // 注册会话，使用 Keycloak 用户 ID 作为 principal
-    sessionRegistry.registerNewSession(request.getSession().getId(), userId);
-}
-```
-
-#### 步骤 2: Logout Token 解码
-
-`LogoutTokenJwtDecoder.java` - 支持解码 Keycloak 的 `logout+jwt` 类型 token:
-```java
-private void customizeJwtProcessor(JWTProcessor<SecurityContext> jwtProcessor) {
-    DefaultJWTProcessor<SecurityContext> processor =
-        (DefaultJWTProcessor<SecurityContext>) jwtProcessor;
-
-    // 允许 JWT 和 logout+jwt 类型
-    processor.setJWSTypeVerifier(new DefaultJOSEObjectTypeVerifier<>(
-        new JOSEObjectType("JWT"),
-        new JOSEObjectType("logout+jwt")
-    ));
-}
-```
-
-#### 步骤 3: Backchannel Logout 处理
-
-`BackchannelLogoutController.java` - 接收并处理 Keycloak 的登出通知:
-```java
-@PostMapping("/logout/connect/back-channel/keycloak")
-public ResponseEntity<String> backchannelLogout(
-        @RequestParam(value = "logout_token", required = false) String logoutToken) {
-
-    // 1. 解码 logout token
-    Jwt jwt = jwtDecoder.decode(logoutToken);
-    String userId = jwt.getSubject();
-
-    // 2. 从 SessionRegistry 获取该用户的所有会话
-    List<SessionInformation> sessions =
-        sessionRegistry.getAllSessions(userId, false);
-
-    // 3. 使所有会话失效
-    for (SessionInformation session : sessions) {
-        session.expireNow();
-    }
-
-    return ResponseEntity.ok("Logout successful");
-}
-```
-
-#### 步骤 4: 会话过期处理
-
-`SecurityConfig.java` - 配置会话过期后的行为:
-```java
-.sessionManagement(session -> session
-    .sessionFixation().migrateSession()
-    .maximumSessions(-1)
-    .sessionRegistry(sessionRegistry())
-    .expiredUrl("/")  // 会话过期后跳转到首页
-);
-```
-
-### 3. 调试信息显示
-
-**HomeController** - 在页面上显示详细的认证状态:
-- 当前时间戳
-- 会话 ID 和创建时间
-- 用户认证状态
-- Token 签发和过期时间
-
-**控制台日志** - 输出详细的调试信息:
-- 登录成功时的会话注册
-- Backchannel logout 请求接收
-- 会话失效处理过程
+LogoutTokenJwtDecoder 验证签名、签发方、受众、时间与事件，拒绝携带 nonce 或缺少 sid 的通知。LogoutService 只标记匹配的会话过期，重复通知仍返回 200。另一个应用下一次请求时清理会话。同一用户其他独立登录保持有效。
 
 ## 使用指南
 
@@ -329,141 +253,16 @@ public ResponseEntity<String> backchannelLogout(
 
 1. 确保已在两个应用中登录
 2. 在 **App A** 点击"退出登录"
-3. 查看 **App B** 的控制台，应该看到 Backchannel logout 日志
+3. 查看 **App B** 的 /api/session/status，确认会话已失效
 4. 刷新 **App B** 页面
 5. 应该自动跳转到首页，显示未登录状态 ✅
 
-### 查看调试信息
+### 自动回归
 
-登录后，在 `/home` 页面底部可以看到：
-
-**认证调试信息面板**:
-- ✅ 认证状态
-- 当前时间
-- 会话 ID
-- 会话创建时间
-- 会话最后访问时间
-- 会话是否新建
-- 用户名和用户 ID
-- Token 签发时间
-- Token 过期时间
-
-**控制台日志**:
-```
-=== /home 访问调试信息 [Mon Feb 02 01:00:00 CST 2026] ===
-时间戳: 1738425600000
-会话ID: ABC123...
-会话创建时间: Mon Feb 02 01:00:00 CST 2026
-用户认证状态: ✅ 已认证
-用户名: testuser
-用户ID: 12345-67890-abcde
-✅ 会话已注册到 SessionRegistry
-========================
-```
-
-### Backchannel Logout 日志
-
-当收到登出通知时，控制台会显示：
-```
-========================================
-【App B】收到 Backchannel logout 请求
-时间: 2026-02-02T01:05:00
-✅ 成功解析 logout token
-   用户ID (sub): 12345-67890-abcde
-   会话ID (sid): xyz789...
-
---- SessionRegistry 状态 ---
-用户 12345-67890-abcde 的会话数量: 1
-  会话ID: ABC123...
-  是否过期: false
-
---- 开始使会话失效 ---
-使会话失效: ABC123...
-
-总共使 1 个会话失效
-Backchannel logout 处理完成
-========================================
-```
-
-## 关键配置说明
-
-### application.yml
-
-```yaml
-server:
-  port: 10000  # App A: 10000, App B: 20000
-  servlet:
-    session:
-      cookie:
-        same-site: lax
-        secure: false
-
-spring:
-  application:
-    name: app-a  # 或 app-b
-  security:
-    oauth2:
-      client:
-        registration:
-          keycloak:
-            client-id: app-a  # 或 app-b
-            client-secret: <从 Keycloak 复制>
-            authorization-grant-type: authorization_code
-            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
-            scope: openid,profile,email
-        provider:
-          keycloak:
-            issuer-uri: http://localhost:8080/realms/fairy.vip
-            user-name-attribute: preferred_username
-      resourceserver:
-        jwt:
-          issuer-uri: http://localhost:8080/realms/fairy.vip
-          jwk-set-uri: http://localhost:8080/realms/fairy.vip/protocol/openid-connect/certs
-  session:
-    timeout: 30m
-
-logging:
-  level:
-    org.springframework.security: DEBUG
-    org.springframework.security.oauth2: DEBUG
-```
-
-### SecurityConfig 关键配置
-
-```java
-@Configuration
-@EnableWebSecurity
-public class SecurityConfig {
-
-    @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
-        http
-            // 1. 配置访问权限
-            .authorizeHttpRequests(authorize -> authorize
-                .requestMatchers("/", "/error", "/logout/connect/back-channel/keycloak")
-                    .permitAll()
-                .requestMatchers("/home", "/home/**").authenticated()
-                .anyRequest().authenticated()
-            )
-            // 2. 配置 OAuth2 登录
-            .oauth2Login(oauth2 -> oauth2
-                .successHandler(oAuth2LoginSuccessHandler())  // 注册会话
-            )
-            // 3. 配置会话管理
-            .sessionManagement(session -> session
-                .maximumSessions(-1)
-                .sessionRegistry(sessionRegistry())
-                .expiredUrl("/")  // 会话过期跳转
-            );
-    }
-
-    // 4. 配置 JwtDecoder 支持 logout+jwt
-    @Bean
-    public JwtDecoder jwtDecoder() {
-        return new LogoutTokenJwtDecoder(jwkSetUri);
-    }
-}
-```
+- JDK 21 下执行 mvn clean test 和 mvn clean package。注册表单和退出单测无需访问外部服务。
+- 集成测试仅用一次性 PostgreSQL。准备 db1、db2 和对应建表脚本，使用 postgres/test，设置 SSO_TEST_PORT 为本机测试端口，运行 mvn "-Dtest=PostgresIT" test。写入随测试回滚，管理 API 使用模拟响应。
+- 启动两个应用后设置 SSO_TEST_USERNAME 和 SSO_TEST_PASSWORD，使用无强制更新操作的专用测试用户。执行 pnpm install --frozen-lockfile、pnpm exec playwright install chromium、pnpm test，检查两个方向的免登录、退出、另一应用首次请求重定向和刷新。真实 GitHub 登录单独验证。
+- /api/session/status 显示是否登录，会话标识已隐藏。排查时避免记录 Cookie、请求正文或令牌。
 
 ## 故障排查
 
@@ -485,11 +284,11 @@ public class SecurityConfig {
 - [ ] 两个应用使用不同的 `client-id` (app-a 和 app-b)
 - [ ] Keycloak 中为每个客户端配置了 Backchannel logout URL
 - [ ] Backchannel logout URL 可以从 Keycloak 服务器访问
-- [ ] 应用控制台是否收到 Backchannel logout 请求
+- [ ] 应用是否收到 Backchannel logout 请求
 - [ ] SessionRegistry 中是否有注册的会话
 
 **调试步骤**:
-1. 查看 App B 控制台，确认是否收到 Backchannel logout 请求
+1. 检查 App B 回调响应码，确认是否收到 Backchannel logout 请求
 2. 如果没有收到，检查 Keycloak 的 Backchannel logout URL 配置
 3. 如果收到但会话未失效，检查 SessionRegistry 中的会话注册
 
@@ -563,7 +362,7 @@ App A 的 BackchannelLogoutController 处理请求
     ↓
 解码 logout token，获取用户 ID
     ↓
-从 SessionRegistry 查找该用户的会话
+从 SessionRegistry 查找匹配 sid 的会话
     ↓
 使会话失效
     ↓
@@ -671,15 +470,9 @@ App B 使会话失效
 4. 配置 Backchannel logout URL
 5. 更新 hosts 文件添加新域名
 
-### 集成数据库
+### 数据库
 
-添加 Spring Data JPA 依赖：
-```xml
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-data-jpa</artifactId>
-</dependency>
-```
+注册和关联查询使用 MyBatis-Plus 3.5.19，详见[用户注册指南](docs/用户注册指南.md)。
 
 ### 添加 API 接口
 
@@ -757,7 +550,7 @@ spring:
 3. 使会话失效
 
 在本项目中，我们使用用户的 Keycloak ID (subject) 作为 principal，这样可以：
-- 在 Backchannel logout 时根据用户 ID 找到所有会话
+- 在 Backchannel logout 时匹配 sid 和可选的用户 ID
 - 支持同一用户在多个设备上登录
 
 ### Logout Token 的结构
