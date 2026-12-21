@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="demo.keycloak.ch08.PolicyMapper">
+    <select id="policy" resultType="demo.keycloak.ch08.PolicyEditor$Policy">
+        select id,name,tenant,amount from sys_policy where id=#{id} and app=#{app} and (tenant=#{tenant} or tenant is null)
+    </select>
+
+    <insert id="copyGrants">
+        insert into sys_grant select #{id},menu,action,scope,custom_org from sys_grant where policy=#{source}
+    </insert>
+
+    <insert id="copyPackages">
+        insert into sys_role_package select #{id},package_id from sys_role_package where role_id=#{source}
+    </insert>
+
+    <update id="rename">
+        update sys_policy set name=#{name},amount=#{amount} where id=#{id}
+    </update>
+
+    <select id="packages" resultType="Integer">
+        select package_id from sys_role_package where role_id=#{id} order by package_id
+    </select>
+
+    <delete id="clearPackages">
+        delete from sys_role_package where role_id=#{id}
+    </delete>
+
+    <insert id="linkPackage">
+        insert into sys_role_package select #{role},id from sys_policy where id=#{id} and app=#{app} and tenant is null
+    </insert>
+
+    <select id="create" resultType="Integer" affectData="true" flushCache="true">
+        insert into sys_policy(app,tenant,name,amount) values(#{app},#{tenant},#{name},#{amount}) returning id
+    </select>
+
+    <update id="prepareGrants">
+        create temporary table pending_grant (
+        menu int,action text,scope text not null,custom_org int,primary key(menu,action)
+        ) on commit drop
+    </update>
+
+    <insert id="loadGrants">
+        insert into pending_grant
+        select menu,action,scope,"customOrg" from jsonb_to_recordset(cast(#{grants} as jsonb))
+        as x(menu int,action text,scope text,"customOrg" int)
+    </insert>
+
+    <select id="diff" resultType="String">
+        select m.name||' / '||a.label||'  '||coalesce(g.scope,'—')||coalesce('#'||g.custom_org,'')
+        ||' → '||coalesce(nullif(x.scope,''),'—')||coalesce('#'||x.custom_org,'')
+        from pending_grant x join sys_menu m on m.id=x.menu join sys_module b on m.module=b.id
+        join sys_action a on a.code=x.action
+        left join sys_grant g on g.policy=#{role} and g.menu=x.menu and g.action=x.action
+        where b.app=#{app} and (x.custom_org is null or exists
+        (select 1 from sys_org o where o.id=x.custom_org and o.tenant=#{tenant}))
+        order by m.id,a.position
+    </select>
+
+    <delete id="revoke">
+        delete from sys_grant g using pending_grant x
+        where g.policy=#{role} and g.menu=x.menu and g.action=x.action and x.scope=''
+    </delete>
+
+    <insert id="apply">
+        insert into sys_grant select #{role},menu,action,scope,custom_org from pending_grant where scope&lt;>''
+        on conflict (policy,menu,action) do update set scope=excluded.scope,custom_org=excluded.custom_org
+    </insert>
+</mapper>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="demo.keycloak.ch08.DocumentMapper">
+    <select id="layout" resultType="demo.keycloak.ch08.DocumentMapper$Layout">
+        select title_label,amount_label,example,kind,cast(fields as text) from document_template where resource=#{code}
+    </select>
+
+    <delete id="remove">
+        delete from document where tenant=#{tenant} and resource=#{code} and id=#{id} and version=#{version} and status=#{previous} and org=#{org} and subject=#{owner}
+    </delete>
+
+    <update id="edit">
+        update document set title=#{title},details=cast(#{details} as jsonb),amount=#{money},
+status=case when #{workflow} then 'OPEN' else status end,
+reviewer=case when #{workflow} then null else reviewer end,
+version=version+1,updated_at=now() where tenant=#{tenant} and resource=#{code} and id=#{id} and version=#{version} and status=#{previous} and org=#{org} and subject=#{owner}
+    </update>
+
+    <update id="review">
+        update document set status=#{status},reviewer=#{actor},version=version+1,updated_at=now() where tenant=#{tenant} and resource=#{code} and id=#{id} and version=#{version} and status=#{previous} and org=#{org} and subject=#{owner}
+    </update>
+
+    <select id="documents" resultType="demo.keycloak.ch08.Documents$Doc">
+        select id,org,subject,author,title,amount,status,reviewer,version,cast(details as text) as details from document
+        where tenant=#{tenant} and resource=#{code} order by id desc
+    </select>
+
+    <insert id="insert">
+        insert into document(tenant,org,resource,subject,author,title,amount,details) values(#{tenant},#{org},#{code},#{subject},#{author},#{title},#{amount},cast(#{details} as jsonb))
+    </insert>
+
+    <select id="document" resultType="demo.keycloak.ch08.Documents$Doc">
+        select id,org,subject,author,title,amount,status,reviewer,version,cast(details as text) as details from document
+        where tenant=#{tenant} and resource=#{code} and id=#{id}
+    </select>
+</mapper>

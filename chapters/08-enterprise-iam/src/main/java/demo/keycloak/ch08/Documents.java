@@ -7,22 +7,19 @@ import tools.jackson.databind.json.JsonMapper;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-@RestController
+@org.springframework.stereotype.Service
 @Profile("!center")
-@RequestMapping("/api")
 class Documents {
-    private final JdbcClient db;
+    private final DocumentMapper db;
     private final CenterClient center;
 
     private final JsonMapper json;
 
-    Documents(JdbcClient db,CenterClient center,JsonMapper json) {
+    Documents(DocumentMapper db,CenterClient center,JsonMapper json) {
         this.db=db;
         this.center=center;
         this.json=json;
@@ -34,13 +31,11 @@ class Documents {
         return layout;
     }
 
-    @GetMapping("/me")
     Decision me(Authentication auth,HttpSession session) {
         return center.authorize(auth,(Long)session.getAttribute("tenant"));
     }
 
-    @PostMapping("/tenant")
-    Decision switchTenant(Authentication auth,HttpSession session,@RequestParam long tenant) {
+    Decision switchTenant(Authentication auth,HttpSession session,long tenant) {
         if(tenant<=0) throw denied();
         var d=center.authorize(auth,tenant);
         session.setAttribute("tenant",tenant);
@@ -63,10 +58,7 @@ class Documents {
 
     private List<Row> list(Decision d,String code,BusinessLayout layout,boolean export) {
         // 先限定当前租户和业务资源，然后逐行做查看、导出、字段和状态校验。
-        var docs=db.sql("""
-            select id,org,subject,author,title,amount,status,reviewer,version,cast(details as text) as details from document
-            where tenant=? and resource=? order by id desc
-            """).params(d.tenant(),code).query(Doc.class).list();
+        var docs=db.documents(d.tenant(),code);
         List<Row> result=new ArrayList<>();
         for (Doc doc:docs) {
             int amount=d.field(code,"read",doc.subject,doc.org);
@@ -83,8 +75,7 @@ class Documents {
         return result;
     }
 
-    @GetMapping("/documents/{code}")
-    Map<String,Object> records(Authentication auth,HttpSession session,@PathVariable String code,@RequestParam int tenant) {
+    Map<String,Object> records(Authentication auth,HttpSession session,String code,int tenant) {
         Decision d=authorize(auth,session,tenant,code,"read");
         var template=layout(code,"read");
         Map<String,Integer> operations=new LinkedHashMap<>();
@@ -99,8 +90,7 @@ class Documents {
         return Map.of("rows",list(d,code,template,false),"operations",operations,"revision",d.revision(),"template",template);
     }
 
-    @GetMapping("/documents/{code}/export")
-    List<Row> export(Authentication auth,HttpSession session,@PathVariable String code,@RequestParam int tenant) {
+    List<Row> export(Authentication auth,HttpSession session,String code,int tenant) {
         return list(authorize(auth,session,tenant,code,"export"),code,layout(code,"export"),true);
     }
 
@@ -118,16 +108,12 @@ class Documents {
         return json.writeValueAsString(layout.validate(data.details));
     }
 
-    @PostMapping("/documents/{code}")
-    void create(Authentication auth,HttpSession session,@PathVariable String code,@RequestParam int tenant,
-                @RequestBody Input data) {
+    void create(Authentication auth,HttpSession session,String code,int tenant, Input data) {
         insert(authorize(auth,session,tenant,code,"create"),layout(code,"create"),code,"create",data);
     }
 
-    @PostMapping("/documents/{code}/import")
     @Transactional
-    void batch(Authentication auth,HttpSession session,@PathVariable String code,@RequestParam int tenant,
-               @RequestBody List<Input> rows) {
+    void batch(Authentication auth,HttpSession session,String code,int tenant, List<Input> rows) {
         var d=authorize(auth,session,tenant,code,"import");
         if(rows.isEmpty() || rows.size()>200) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"每次导入 1 到 200 条。");
         var template=layout(code,"import");
@@ -139,51 +125,37 @@ class Documents {
         int field=d.field(code,action,d.subject(),d.org());
         int read=d.field(code,"read",d.subject(),d.org());
         if (field<0 || read<0 || (data.amount!=null && (field<2 || read==0))) throw denied();
-        db.sql("insert into document(tenant,org,resource,subject,author,title,amount,details) values(?,?,?,?,?,?,?,cast(? as jsonb))")
-            .params(d.tenant(),d.org(),code,d.subject(),d.name(),data.title.strip(),data.amount==null ? BigDecimal.ZERO:data.amount,details).update();
+        db.insert(d.tenant(),d.org(),code,d.subject(),d.name(),data.title.strip(),data.amount==null ? BigDecimal.ZERO:data.amount,details);
     }
 
-    @PutMapping("/documents/{code}/{id}")
-    void edit(Authentication auth,HttpSession session,@PathVariable String code,@PathVariable long id,
-              @RequestParam int tenant,@RequestParam int version,@RequestBody Input input) {
+    void edit(Authentication auth,HttpSession session,String code,long id, int tenant,int version,Input input) {
         modify(authorize(auth,session,tenant,code,"update"),code,id,version,"update",input);
     }
 
-    @DeleteMapping("/documents/{code}/{id}")
-    void delete(Authentication auth,HttpSession session,@PathVariable String code,@PathVariable long id,
-                @RequestParam int tenant,@RequestParam int version) {
+    void delete(Authentication auth,HttpSession session,String code,long id, int tenant,int version) {
         modify(authorize(auth,session,tenant,code,"delete"),code,id,version,"delete",null);
     }
 
-    @PostMapping("/documents/{code}/{id}/{action:approve|reject}")
-    void approve(Authentication auth,HttpSession session,@PathVariable String code,@PathVariable long id,
-                 @PathVariable String action,@RequestParam int tenant,@RequestParam int version) {
+    void approve(Authentication auth,HttpSession session,String code,long id, String action,int tenant,int version) {
         modify(authorize(auth,session,tenant,code,action),code,id,version,action,null);
     }
 
     private void modify(Decision d,String code,long id,int version,String action,Input data) {
         var layout=layout(code,action);
-        var doc=db.sql("""
-            select id,org,subject,author,title,amount,status,reviewer,version,cast(details as text) as details from document
-            where tenant=? and resource=? and id=?
-            """).params(d.tenant(),code,id).query(Doc.class).optional().orElseThrow(Documents::denied);
+        var doc=db.document(d.tenant(),code,id).orElseThrow(Documents::denied);
         int field=d.field(code,action,doc.subject,doc.org);
         int read=d.field(code,"read",doc.subject,doc.org);
         if (read<0 || field<0 || (data!=null && data.amount!=null && (field<2 || read==0))) throw denied();
         if (!available(layout,doc,action) || doc.version!=version) throw stale();
-        String where=" where tenant=:tenant and resource=:code and id=:id and version=:version";
-        var change=switch(action) {
-            case "delete" -> db.sql("delete from document"+where);
-            case "update" -> db.sql("update document set title=:title,details=cast(:details as jsonb),amount=:money,"+
-                "status=case when :workflow then 'OPEN' else status end,reviewer=case when :workflow then null else reviewer end,"+
-                "version=version+1,updated_at=now()"+where)
-                .param("details",validate(layout,data)).param("workflow",layout.workflow())
-                .param("title",data.title.strip()).param("money",data.amount==null?doc.amount:data.amount);
-            case "approve","reject" -> db.sql("update document set status=:status,reviewer=:actor,version=version+1,updated_at=now()"+where)
-                .param("status",action.equals("approve")?"APPROVED":"REJECTED").param("actor",d.name());
+        int changed = switch (action) {
+            case "delete" -> db.remove(d.tenant(), code, id, version, doc.status, doc.org, doc.subject);
+            case "update" -> db.edit(d.tenant(), code, id, version, doc.status, doc.org, doc.subject,
+                    validate(layout, data), data.title.strip(), data.amount == null ? doc.amount : data.amount, layout.workflow());
+            case "approve", "reject" -> db.review(d.tenant(), code, id, version, doc.status, doc.org, doc.subject,
+                    action.equals("approve") ? "APPROVED" : "REJECTED", d.name());
             default -> throw denied();
         };
-        if(change.param("tenant",d.tenant()).param("code",code).param("id",id).param("version",version).update()!=1) throw stale();
+        if (changed != 1) throw stale();
     }
 
     private static ResponseStatusException stale(){

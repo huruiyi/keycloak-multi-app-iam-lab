@@ -1,0 +1,11 @@
+{
+  "name": "multi-app-iam-browser-tests",
+  "private": true,
+  "packageManager": "pnpm@12.6.0",
+  "scripts": {
+    "test": "node scripts/browser.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

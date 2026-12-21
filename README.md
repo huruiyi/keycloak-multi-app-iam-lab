@@ -9,7 +9,7 @@ git clone https://github.com/huruiyi/keycloak-multi-app-iam-lab.git
 cd keycloak-multi-app-iam-lab
 ```
 
-每章都是独立的 Spring Boot **4.2.0** 项目，使用 Java 21、PostgreSQL **18** 和 Docker Compose。第 03 至 08 章使用 Keycloak **26.8.2**。各章拥有独立的项目名、端口、网络、数据卷和浏览器会话。
+每章都是独立的 Spring Boot **4.2.0** 项目，使用 Java 21、MyBatis-Plus **3.5.19**、PostgreSQL **18** 和 Docker Compose。第 03 至 08 章使用 Keycloak **26.8.2**。各章拥有独立的项目名、端口、网络、数据卷和浏览器会话。
 
 **本地学习账号的初始密码与用户名相同。** 例如，李四的用户名和密码都填 `lisi`，第 03 章的应用账号管理员都填 `iam-admin`，Keycloak 控制台都填 `admin`。
 
@@ -1413,3 +1413,11 @@ Token 主要用于传递可信的身份和授权信息。大量动态业务信�
 - [Keycloak Organizations 官方文档](https://www.keycloak.org/docs/latest/server_admin/?utm_source=chatgpt.com)
 
 **我建议下一步先做一个完整的教学 Demo：一个 Keycloak、两个 Spring Boot 应用，从最基础的登录开始，逐步演示 SSO、用户映射、租户切换、组织、角色和权限。** 这样比直接搭建一个复杂的统一认证平台更容易理解，也方便后续把方案应用到实际项目中。
+
+## 持久层及浏览器验收
+
+每章独立执行 mvn clean test 和 mvn clean package。MapperTest 逐个解析 XML 并检查方法绑定。CH05 的目录查询使用单独的只读连接。CH06 由 LifecycleService 负责事务。CH08 业务库和权限库分别沿用原 Flyway 历史。
+
+在仓库根目录执行 pnpm install --frozen-lockfile 和 pnpm exec playwright install chromium。启动目标章节后运行 pnpm test 8，数字可换为 1 至 8。检查基于未调整过权限的教学账户和初始样例数据，登录会建立会话，首次登录可能按原逻辑映射本地账户。
+
+仅在隔离的样例库中追加 --write-fixtures。CH01、02 新增并审核示例单据。CH08 验证错误导入整批回滚、新建、审批和配置版本冲突，会推进配置版本并写审计。请勿对需要保留原状态的库执行写入测试。

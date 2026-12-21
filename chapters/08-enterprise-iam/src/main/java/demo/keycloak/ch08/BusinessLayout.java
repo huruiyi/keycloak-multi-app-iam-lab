@@ -4,7 +4,6 @@ import java.time.*;
 import java.time.format.DateTimeParseException;
 import java.util.*;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -29,12 +28,9 @@ record BusinessLayout(String titleLabel, String amountLabel, String example, Str
         }
     }
 
-    static BusinessLayout load(JdbcClient db, JsonMapper json, String code) {
-        return db.sql("select title_label,amount_label,example,kind,fields from document_template where resource=?")
-            .param(code).query((rs,i) -> new BusinessLayout(rs.getString("title_label"), rs.getString("amount_label"),
-                rs.getString("example"), rs.getString("kind"),
-                List.of(json.readValue(rs.getString("fields"), Field[].class))))
-            .optional().orElse(new BusinessLayout("名称","金额","","workflow",List.of()));
+    static BusinessLayout load(DocumentMapper db, JsonMapper json, String code) {
+        return db.layout(code).map(row -> new BusinessLayout(row.titleLabel(), row.amountLabel(),
+                row.example(), row.kind(), List.of(json.readValue(row.fields(), Field[].class)))).orElse(new BusinessLayout("名称","金额","","workflow",List.of()));
     }
 
     boolean workflow() { return kind.equals("workflow"); }

@@ -12,14 +12,14 @@
 
 ## 测试账号
 
-| 入口 | 账号 | 初始密码 | 适合演示 |
-|---|---|---|---|
-| [权限中心](http://localhost:18803/) | `iam-admin` | `iam-admin` | 维护模块、菜单、角色、权限包、岗位和成员授权，核对变更日志 |
-| [ERP](http://localhost:18801/) | `zhangsan` | `zhangsan` | 北辰采购主管，采购部及下级部门审核，切换到海岳后为采购专员 |
-| [ERP](http://localhost:18801/) | `lisi` | `lisi` | 采购专员，最初只能查看、新增和编辑本人单据 |
-| [OA](http://localhost:18802/) | `zhangsan` | `zhangsan` | 行政主管，处理费用报销 |
-| [OA](http://localhost:18802/) | `lisi` | `lisi` | 行政专员，提交自己的报销单 |
-| [Keycloak 控制台](http://localhost:18800/ch08/admin/) | `admin` | `admin` | 查看 `demo` Realm 下的 `erp`、`oa` 和 `center` 客户端 |
+| 系统（点击访问） | 端口 | 入口 | 账户 | 初始密码 | 可访问页面与用途 |
+|:--|:--|:--|:--|:--|:--|
+| [权限中心](http://localhost:18803/) | 18803 | [/](http://localhost:18803/) | `iam-admin` | `iam-admin` | 维护模块、菜单、角色、权限包、岗位和成员授权，核对变更日志 |
+| [ERP](http://localhost:18801/) | 18801 | [/](http://localhost:18801/) | `zhangsan` | `zhangsan` | 北辰采购主管，采购部及下级部门审核，切换到海岳后为采购专员 |
+| [ERP](http://localhost:18801/) | 18801 | [/](http://localhost:18801/) | `lisi` | `lisi` | 采购专员，最初只能查看、新增和编辑本人单据 |
+| [OA](http://localhost:18802/) | 18802 | [/](http://localhost:18802/) | `zhangsan` | `zhangsan` | 行政主管，处理费用报销 |
+| [OA](http://localhost:18802/) | 18802 | [/](http://localhost:18802/) | `lisi` | `lisi` | 行政专员，提交自己的报销单 |
+| [Keycloak 控制台](http://localhost:18800/ch08/admin/) | 18800 | [/ch08/admin/](http://localhost:18800/ch08/admin/) | `admin` | `admin` | 查看 `demo` Realm 下的 `erp`、`oa` 和 `center` 客户端 |
 
 这些密码和客户端密钥只适用于本地学习。普通窗口登录管理员，隐私窗口登录业务用户，方便对照授权前后的效果。同一浏览器中的 ERP、OA 与权限中心使用本章的单点登录。普通业务角色不能进入管理台。
 
@@ -167,3 +167,7 @@ ERP 的 680 个菜单和 OA 的 320 个菜单在北辰科技、海岳集团、�
 | PostgreSQL、Redis | 本章容器网络内部使用，未发布宿主机端口 |
 
 三个应用使用本章同一份代码和独立配置。只复制第 08 章目录即可构建、运行，无需启动前七章。
+
+## 持久层与回归
+
+ERP 与 OA 的单据修改在版本、租户、资源、原状态、组织和所有者均匹配时才生效。权限中心通过独立的授权、管理、策略 Mapper 处理授权查询、版本锁与审计。MyBatis-Plus 自定义 SQL 位于 src/main/resources/mapper。执行 mvn clean test 和 mvn clean package，再启动本章并按上表验证。

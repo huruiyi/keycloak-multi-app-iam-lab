@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="demo.keycloak.ch08.AuthorizationMapper">
+    <select id="rules" resultType="demo.keycloak.ch08.AuthorizationMapper$RuleRow">
+        select m.code,m.name,b.name as module,b.code as module_code,m.folder,g.action,g.scope,g.custom_org,p.amount,
+        case when p.id=src.id then p.name else p.name || ' / ' || src.name end as source
+        from assigned_role a join sys_policy p on p.id=a.role_id and p.tenant=a.tenant
+        join effective_grant g on g.role_id=p.id join sys_policy src on src.id=g.source_id and src.app=p.app
+        join sys_menu m on m.id=g.menu and m.enabled join sys_module b on b.id=m.module and b.app=p.app
+        join sys_tenant_module tm on tm.module=b.id and tm.tenant=a.tenant
+        where a.tenant=#{t} and a.subject=#{s} and p.app=#{app} order by b.sort_order,b.id,m.sort_order,m.id,p.id
+    </select>
+
+    <select id="member" resultType="demo.keycloak.ch08.AuthorizationCenter$Member">
+        select u.username, u.name, m.tenant, m.org, v.revision
+        from sys_user u join sys_member m using(subject) cross join sys_version v
+        where u.subject=#{sub} and (#{tenant}=0 or m.tenant=#{tenant}) order by m.tenant limit 1
+    </select>
+
+    <select id="tenants" resultType="demo.keycloak.ch08.Decision$Choice">
+        select t.id,t.name from sys_tenant t join sys_member m on t.id=m.tenant
+        where m.subject=#{s} order by t.id
+    </select>
+
+    <select id="departments" resultType="demo.keycloak.ch08.Decision$Choice">
+        select id,name from sys_org where tenant=#{t} order by id
+    </select>
+
+    <select id="subtree" resultType="Integer">
+        with recursive tree(id) as (select cast(#{org} as int) union
+        select o.id from sys_org o join tree t on t.id=o.parent where o.tenant=#{tenant})
+        select id from tree
+    </select>
+
+    <select id="roles" resultType="String">
+        select p.name from assigned_role a join sys_policy p on p.id=a.role_id and p.tenant=a.tenant
+        where a.tenant=#{t} and a.subject=#{s} and p.app=#{app} order by p.id
+    </select>
+</mapper>

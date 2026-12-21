@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="demo.keycloak.ch08.ManagementMapper">
+    <select id="tenants" resultType="java.util.LinkedHashMap">
+        select * from sys_tenant order by id
+    </select>
+
+    <select id="orgs" resultType="java.util.LinkedHashMap">
+        select id,name,parent from sys_org where tenant=#{tenant} order by id
+    </select>
+
+    <select id="modules" resultType="java.util.LinkedHashMap">
+        select b.id,b.code,b.name,t.module is not null as enabled from sys_module b
+        left join sys_tenant_module t on b.id=t.module and t.tenant=#{tenant} where b.app=#{app} order by b.sort_order,b.id
+    </select>
+
+    <select id="menus" resultType="java.util.LinkedHashMap">
+        select m.id,m.module,m.folder,m.name,m.code,m.sort_order,m.enabled from sys_menu m
+        join sys_module b on b.id=m.module where b.app=#{app} order by b.sort_order,b.id,m.sort_order,m.id
+    </select>
+
+    <select id="actions" resultType="java.util.LinkedHashMap">
+        select * from sys_action order by position
+    </select>
+
+    <select id="policies" resultType="java.util.LinkedHashMap">
+        select p.id,p.tenant,p.name,p.amount,(select count(*) from sys_grant g where g.policy=p.id) as grants,
+        (select count(*) from assigned_role a where a.role_id=p.id) as members,
+        (select count(*) from sys_role_package rp where rp.package_id=p.id) as refs
+        from sys_policy p where app=#{app} and (tenant=#{tenant} or tenant is null) order by id
+    </select>
+
+    <select id="users" resultType="java.util.LinkedHashMap">
+        select u.subject,u.name,u.username,m.org,m.post from sys_member m join sys_user u using(subject)
+        where m.tenant=#{tenant} order by u.subject
+    </select>
+
+    <select id="bindings" resultType="java.util.LinkedHashMap">
+        select a.subject,a.role_id from sys_user_role a join sys_policy p on p.id=a.role_id
+        where a.tenant=#{tenant} and p.app=#{app}
+    </select>
+
+    <select id="posts" resultType="java.util.LinkedHashMap">
+        select a.post,a.role_id from sys_post_role a join sys_policy p on p.id=a.role_id
+        where a.tenant=#{tenant} and p.app=#{app}
+    </select>
+
+    <select id="grants" resultType="java.util.LinkedHashMap">
+        select menu,action,scope,custom_org from sys_grant where policy=#{id} order by menu,action
+    </select>
+
+    <select id="packages" resultType="java.util.LinkedHashMap">
+        select package_id from sys_role_package where role_id=#{id}
+    </select>
+
+    <select id="inherited" resultType="java.util.LinkedHashMap">
+        select g.menu,g.action,g.scope,g.source_id from effective_grant g
+        where g.role_id=#{id} and g.source_id&lt;>g.role_id
+    </select>
+
+    <select id="affected" resultType="java.util.LinkedHashMap">
+        select t.name tenant,p.name role,count(a.subject) members from sys_role_package rp
+        join sys_policy p on p.id=rp.role_id join sys_tenant t on t.id=p.tenant
+        left join assigned_role a on a.role_id=p.id where rp.package_id=#{id} group by t.id,p.id
+    </select>
+
+    <select id="usage" resultType="java.util.LinkedHashMap">
+        select p.name role,s.name source,g.scope,
+        string_agg(distinct u.name,'、' order by u.name) users
+        from effective_grant g join sys_policy p on p.id=g.role_id join sys_policy s on s.id=g.source_id
+        left join assigned_role a on a.role_id=p.id left join sys_user u on a.subject=u.subject
+        where p.tenant=#{tenant} and g.menu=#{menu} and g.action=#{action} group by p.id,s.id,g.scope order by p.id
+    </select>
+
+    <select id="events" resultType="java.util.LinkedHashMap">
+        select revision,actor,tenant,action,detail,created_at from audit_event
+        where app=#{app} and (tenant=#{tenant} or tenant is null) and (actor||action||detail) ilike #{search}
+        order by revision desc limit 21 offset #{offset}
+    </select>
+
+    <select id="postRoles" resultType="Integer">
+        select role_id from sys_post_role where tenant=#{tenant} and post=#{key} and role_id in (select id from sys_policy where app=#{app})
+    </select>
+
+    <delete id="postClear">
+        delete from sys_post_role where tenant=#{tenant} and post=#{key} and role_id in (select id from sys_policy where app=#{app})
+    </delete>
+
+    <insert id="postGrant">
+        insert into sys_post_role(tenant,post,role_id) values(#{tenant},#{key},#{role})
+    </insert>
+
+    <select id="userRoles" resultType="Integer">
+        select role_id from sys_user_role where tenant=#{tenant} and subject=#{key} and role_id in (select id from sys_policy where app=#{app})
+    </select>
+
+    <delete id="userClear">
+        delete from sys_user_role where tenant=#{tenant} and subject=#{key} and role_id in (select id from sys_policy where app=#{app})
+    </delete>
+
+    <insert id="userGrant">
+        insert into sys_user_role(tenant,subject,role_id) values(#{tenant},#{key},#{role})
+    </insert>
+
+    <insert id="activate">
+        insert into sys_tenant_module values (#{tenant},#{module}) on conflict do nothing
+    </insert>
+
+    <delete id="deactivate">
+        delete from sys_tenant_module where tenant=#{tenant} and module=#{module}
+    </delete>
+
+    <select id="admin" resultType="String">
+        select username from sys_user where subject=#{sub} and admin
+    </select>
+
+    <select id="revision" resultType="Long">
+        select revision from sys_version
+    </select>
+
+    <select id="lockRevision" resultType="Long">
+        select revision from sys_version for update
+    </select>
+
+    <select id="isGlobal" resultType="Boolean">
+        select tenant is null from sys_policy where id=#{id}
+    </select>
+
+    <select id="createModule" resultType="Integer" affectData="true" flushCache="true">
+        insert into sys_module(id,app,code,name) select max(id)+1,#{app},#{code},#{name} from sys_module returning id
+    </select>
+
+    <insert id="addModule">
+        insert into sys_tenant_module values(#{tenant},#{module})
+    </insert>
+
+    <update id="renameModule">
+        update sys_module set name=#{name} where id=#{id}
+    </update>
+
+    <update id="incrementRevision">
+        update sys_version set revision=revision+1
+    </update>
+
+    <insert id="audit">
+        insert into audit_event(revision,actor,tenant,app,action,detail) values(#{revision},#{actor},#{tenant},#{app},#{action},#{detail})
+    </insert>
+
+    <select id="target" resultType="String">
+        select distinct case when #{post} then m.post else u.name||' ('||u.username||')' end
+        from sys_member m join sys_user u using(subject)
+        where m.tenant=#{t} and (case when #{post} then m.post else u.subject end)=#{key}
+    </select>
+
+    <select id="options" resultType="demo.keycloak.ch08.Management$Option">
+        select id,name from sys_policy where tenant=#{tenant} and app=#{app} order by id
+    </select>
+
+    <select id="moduleName" resultType="String">
+        select name from sys_module where id=#{id} and app=#{app}
+    </select>
+
+    <insert id="insertMenu">
+        insert into sys_menu(module,name,folder,code,sort_order,enabled) values(#{module},#{name},#{folder},#{code},#{sort},#{enabled})
+    </insert>
+
+    <update id="updateMenu">
+        update sys_menu set module=#{module},name=#{name},folder=#{folder},sort_order=#{sort},enabled=#{enabled}
+        where id=#{id} and code=#{code} and module in (select id from sys_module where app=#{app})
+    </update>
+</mapper>

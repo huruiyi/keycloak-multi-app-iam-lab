@@ -1,3 +1,7 @@
+mybatis-plus:
+  configuration:
+    call-setters-on-nulls: true
+
 spring:
   application:
     name: chapter-08-enterprise-iam
