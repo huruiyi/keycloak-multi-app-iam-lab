@@ -739,3 +739,7 @@ pnpm run test:session
 用新浏览器上下文访问任一应用的 `/api/session/status`，匿名响应为 `authenticated=false`，不应创建会话 Cookie。时间字段在没有会话时为 null。接口声明 `Cache-Control: no-store`。个人页在网络恢复时重新检查状态，单次请求最多等待 8 秒。网络故障本身不会触发退出。
 
 在容器中运行 Keycloak、在宿主机上运行两个应用时，后台退出地址必须从 Keycloak 容器可达。Docker Desktop 可在实验客户端上把后台回调主机改为 `host.docker.internal`，端口仍为 10000 和 20000。浏览器登录和退出跳转仍使用 localhost。分别由 A、B 发起退出，核对另一应用不再显示原用户。客户端密钥和测试口令仅通过本地环境提供。
+
+### 双标签与刷新回归
+
+按上文启动两个应用并提供 SSO_TEST_USERNAME 和 SSO_TEST_PASSWORD 后执行 pnpm test。分别从 A、B 登录，在两个应用内各开第二页并刷新两页，验证 /home 与服务端会话状态。单点注销后再次刷新须离开受保护页面。

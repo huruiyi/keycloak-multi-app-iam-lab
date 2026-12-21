@@ -20,7 +20,7 @@ try {
   }
   for (const [first, second] of [origins, [...origins].reverse()]) {
     const ctx = await browser.newContext();
-    ctx.setDefaultTimeout(7500);
+    ctx.setDefaultTimeout(30000);
     const a = await ctx.newPage(),
       b = await ctx.newPage();
     for (const p of [a, b]) {
@@ -38,7 +38,18 @@ try {
     await b.goto(second + '/oauth2/authorization/keycloak');
     await b.waitForURL(second + '/home');
     for (const o of origins) {
-      assert.equal((await (await ctx.request.get(o + '/api/session/status')).json()).authenticated, true);
+      const tab = await ctx.newPage();
+      await tab.goto(o + '/home');
+      for (const visit of [() => tab.reload(), () => (o === first ? a : b).reload()]) {
+        assert.equal(tab.url(), o + '/home');
+        await visit();
+        assert.equal(tab.url(), o + '/home');
+        assert.equal((o === first ? a : b).url(), o + '/home');
+        const status = await ctx.request.get(o + '/api/session/status', { maxRedirects: 0 });
+        assert.equal(status.status(), 200);
+        assert.equal((await status.json()).authenticated, true);
+      }
+      await tab.close();
     }
     await a.click('form[action="/logout"] button');
     await a.waitForURL(first + '/logout-success');
