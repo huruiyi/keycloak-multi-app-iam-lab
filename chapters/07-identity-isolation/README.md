@@ -6,14 +6,14 @@
 
 本章预置账号的初始密码与用户名相同，仅供本地学习。
 
-| 登录入口 | 用户名 | 初始密码 | 测试内容 |
-|:--|:--|:--|:--|
-| [北辰科技](http://localhost:18701/) | `staff` | `staff` | 登录北辰的 `acme` Realm |
-| [海岳集团](http://localhost:18702/) | `staff` | `staff` | 登录海岳的 `beta` Realm，对比同名用户的 `subject` |
-| [北辰科技](http://localhost:18701/) → 北辰企业身份提供商 | `corporate` | `corporate` | 先在北辰登录页选择企业身份提供商，再输入账号密码 |
-| [合作伙伴门户](http://localhost:18703/) | `zhangsan` | `zhangsan` | 查看北辰科技的组织声明 |
-| [合作伙伴门户](http://localhost:18703/) | `lisi` | `lisi` | 查看海岳集团的组织声明 |
-| [Keycloak 控制台](http://localhost:18700/ch07/admin/) | `admin` | `admin` | 查看各企业的 Realm 和 `partners` 中的组织 |
+| 系统（点击访问） | 端口 | 入口 | 账户 | 初始密码 | 可访问页面与用途 |
+|:--|:--|:--|:--|:--|:--|
+| [北辰科技](http://localhost:18701/) | 18701 | [/](http://localhost:18701/) | `staff` | `staff` | 登录北辰的 `acme` Realm |
+| [海岳集团](http://localhost:18702/) | 18702 | [/](http://localhost:18702/) | `staff` | `staff` | 登录海岳的 `beta` Realm，对比同名用户的 `subject` |
+| [北辰科技](http://localhost:18701/) | 18701 | [北辰企业身份提供商](http://localhost:18701/) | `corporate` | `corporate` | 先在北辰登录页选择企业身份提供商，再输入账号密码 |
+| [合作伙伴门户](http://localhost:18703/) | 18703 | [/](http://localhost:18703/) | `zhangsan` | `zhangsan` | 查看北辰科技的组织声明 |
+| [合作伙伴门户](http://localhost:18703/) | 18703 | [/](http://localhost:18703/) | `lisi` | `lisi` | 查看海岳集团的组织声明 |
+| [Keycloak 控制台](http://localhost:18700/ch07/admin/) | 18700 | [/ch07/admin/](http://localhost:18700/ch07/admin/) | `admin` | `admin` | 查看各企业的 Realm 和 `partners` 中的组织 |
 
 ## 测试步骤
 
@@ -28,3 +28,7 @@
 ## 单独开发
 
 用 JDK 21 和 Maven 打开本目录的 [pom.xml](pom.xml)。[应用源码](src/main/java/demo/keycloak/ch07/) 和 [页面、配置与 SQL](src/main/resources/) 都在本章内。运行 `mvn clean verify` 可生成 `target/chapter-07-identity-isolation-1.0.0.jar`。修改后再次执行 `docker compose up --build -d` 即可运行本章的新版本。
+
+## 持久层与回归
+
+AccountMapper 使用 MyBatis-Plus 按 subject 读取启用账号，AccountEntity 只在服务内部使用。自定义 SQL 位于 src/main/resources/mapper。执行 mvn clean test 和 mvn clean package，再启动本章并按上表验证。
