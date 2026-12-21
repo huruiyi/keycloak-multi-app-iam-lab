@@ -6,12 +6,12 @@
 
 本章预置账号的初始密码与用户名相同，仅供本地学习。
 
-| 登录入口 | 用户名 | 初始密码 | 测试内容 |
-|:--|:--|:--|:--|
-| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | `zhangsan` | `zhangsan` | 登录 A 后直接访问 B，退出后检查两边的会话 |
-| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | `lisi` | `lisi` | 换成李四登录，对比两个应用中同一用户的 `subject` |
-| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | `iam-admin` | `iam-admin` | 在「应用账号」中启用或停用已映射的用户 |
-| [Keycloak 控制台](http://localhost:18300/ch03/admin/) | `admin` | `admin` | 查看 `demo` Realm 的用户和客户端 |
+| 系统（点击访问） | 端口 | 入口 | 账户 | 初始密码 | 可访问页面与用途 |
+|:--|:--|:--|:--|:--|:--|
+| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | 18301、18302 | [/](http://localhost:18301/)、[/](http://localhost:18302/) | `zhangsan` | `zhangsan` | 登录 A 后直接访问 B，退出后检查两边的会话 |
+| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | 18301、18302 | [/](http://localhost:18301/)、[/](http://localhost:18302/) | `lisi` | `lisi` | 换成李四登录，对比两个应用中同一用户的 `subject` |
+| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | 18301、18302 | [/](http://localhost:18301/)、[/](http://localhost:18302/) | `iam-admin` | `iam-admin` | 在「应用账号」中启用或停用已映射的用户 |
+| [Keycloak 控制台](http://localhost:18300/ch03/admin/) | 18300 | [/ch03/admin/](http://localhost:18300/ch03/admin/) | `admin` | `admin` | 查看 `demo` Realm 的用户和客户端 |
 
 ## 测试步骤
 
@@ -33,3 +33,7 @@
 ## 单独开发
 
 用 JDK 21 和 Maven 打开本目录的 [pom.xml](pom.xml)。[应用源码](src/main/java/demo/keycloak/ch03/) 和 [页面、配置与 SQL](src/main/resources/) 都在本章内。运行 `mvn clean verify` 可生成 `target/chapter-03-sso-1.0.0.jar`。修改后再次执行 `docker compose up --build -d` 即可运行本章的新版本。
+
+## 持久层与回归
+
+AccountMapper 使用 MyBatis-Plus 按 subject 读取启用账号，AccountEntity 只在服务内部使用。自定义 SQL 位于 src/main/resources/mapper。执行 mvn clean test 和 mvn clean package，再启动本章并按上表验证。

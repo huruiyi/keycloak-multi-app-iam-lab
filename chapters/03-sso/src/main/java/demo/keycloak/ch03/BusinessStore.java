@@ -2,46 +2,47 @@ package demo.keycloak.ch03;
 
 import java.util.List;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-@Repository
+@Service
 class BusinessStore {
-    private final JdbcClient jdbc;
+    private final AccountMapper accounts;
 
-    BusinessStore(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+    BusinessStore(AccountMapper accounts) {
+        this.accounts = accounts;
     }
 
     Account map(String subject, String username, String name) {
-        jdbc.sql("""
-                insert into sys_user (subject, username, real_name) values (:subject, :username, :name)
-                on conflict (subject) do nothing
-                """).param("subject", subject).param("username", username).param("name", name).update();
+        accounts.provision(subject, username, name);
         return requireEnabled(subject);
     }
 
     Account requireEnabled(String subject) {
-        return jdbc.sql("""
-                select id, subject, username, real_name, enabled from sys_user where subject = :subject and enabled
-                """).param("subject", subject).query(Account.class).optional()
+        return java.util.Optional.ofNullable(accounts.selectOne(Wrappers.<AccountEntity>lambdaQuery()
+                        .eq(AccountEntity::getSubject, subject)
+                        .eq(AccountEntity::getEnabled, true))).map(Account::from)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "应用账号未开通或已停用"));
     }
 
     List<Account> accounts() {
-        return jdbc.sql("select id, subject, username, real_name, enabled from sys_user order by id")
-                .query(Account.class).list();
+        return accounts.selectList(Wrappers.<AccountEntity>lambdaQuery().orderByAsc(AccountEntity::getId))
+                .stream().map(Account::from).toList();
     }
 
     void setEnabled(String subject, boolean enabled) {
-        int changed = jdbc.sql("update sys_user set enabled = :enabled where subject = :subject")
-                .param("enabled", enabled).param("subject", subject).update();
+        int changed = accounts.update(Wrappers.<AccountEntity>lambdaUpdate()
+                .eq(AccountEntity::getSubject, subject).set(AccountEntity::getEnabled, enabled));
         if (changed == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "应用账号不存在");
         }
     }
 
-    record Account(long id, String subject, String username, String realName, boolean enabled) {}
+    record Account(long id, String subject, String username, String realName, boolean enabled) {
+        static Account from(AccountEntity row) {
+            return new Account(row.getId(), row.getSubject(), row.getUsername(), row.getRealName(), row.getEnabled());
+        }
+    }
 }

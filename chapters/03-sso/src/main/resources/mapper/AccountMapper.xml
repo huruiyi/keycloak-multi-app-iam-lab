@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="demo.keycloak.ch03.AccountMapper">
+    <insert id="provision">
+        insert into sys_user (subject, username, real_name) values (#{subject}, #{username}, #{name})
+        on conflict (subject) do nothing
+    </insert>
+</mapper>
