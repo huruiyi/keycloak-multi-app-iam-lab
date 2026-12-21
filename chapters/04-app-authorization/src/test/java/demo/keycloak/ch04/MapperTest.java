@@ -1,0 +1,42 @@
+package demo.keycloak.ch04;
+
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import org.apache.ibatis.builder.xml.XMLMapperBuilder;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class MapperTest {
+    @Test
+    void customStatementsMatchInterfaces() throws Exception {
+        var configuration = new MybatisConfiguration();
+        var resources = new PathMatchingResourcePatternResolver().getResources("classpath:mapper/*.xml");
+        assertTrue(resources.length > 0);
+        for (var resource : resources) {
+            try (var stream = resource.getInputStream()) {
+                new XMLMapperBuilder(stream, configuration, resource.toString(), configuration.getSqlFragments()).parse();
+            }
+            var type = Class.forName("demo.keycloak.ch04." + resource.getFilename().replace(".xml", ""));
+            assertTrue(configuration.hasMapper(type));
+            for (var method : type.getDeclaredMethods()) {
+                assertTrue(configuration.hasStatement(type.getName() + "." + method.getName()), method.getName());
+            }
+        }
+    }
+
+    @Test
+    void approvalAndRetryUseTheSameVisibilityFilter() {
+        var mapper = org.mockito.Mockito.mock(RecordMapper.class);
+        var store = new BusinessStore(org.mockito.Mockito.mock(AccountMapper.class), mapper);
+        var scope = Permissions.Scope.OWN;
+        var query = org.mockito.Mockito.when(mapper.approve(1L, "owner", "OWN"));
+        query.thenReturn(1, 0);
+        org.mockito.Mockito.when(mapper.approved(1L, "owner", "OWN")).thenReturn(true);
+        assertTrue(store.approve(1L, "owner", scope));
+        assertFalse(store.approve(1L, "owner", scope));
+        var denied = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> store.approve(1L, "other", scope));
+        assertEquals(404, denied.getStatusCode().value());
+    }
+}

@@ -6,12 +6,12 @@
 
 本章预置账号的初始密码与用户名相同，仅供本地学习。
 
-| 登录入口 | 用户名 | 初始密码 | 测试内容 |
-|:--|:--|:--|:--|
-| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | `zhangsan` | `zhangsan` | 在 A 是采购管理员，在 B 是供应商普通用户 |
-| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | `lisi` | `lisi` | 在 A 是采购普通用户，在 B 是供应商管理员 |
-| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | `iam-admin` | `iam-admin` | 在「应用账号」中管理当前应用的用户状态 |
-| [Keycloak 控制台](http://localhost:18400/ch04/admin/) | `admin` | `admin` | 查看 `demo` Realm 的用户和客户端 |
+| 系统（点击访问） | 端口 | 入口 | 账户 | 初始密码 | 可访问页面与用途 |
+|:--|:--|:--|:--|:--|:--|
+| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | 18401、18402 | [/](http://localhost:18401/)、[/](http://localhost:18402/) | `zhangsan` | `zhangsan` | 在 A 是采购管理员，在 B 是供应商普通用户 |
+| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | 18401、18402 | [/](http://localhost:18401/)、[/](http://localhost:18402/) | `lisi` | `lisi` | 在 A 是采购普通用户，在 B 是供应商管理员 |
+| [App A](http://localhost:18401/)、[App B](http://localhost:18402/) | 18401、18402 | [/](http://localhost:18401/)、[/](http://localhost:18402/) | `iam-admin` | `iam-admin` | 在「应用账号」中管理当前应用的用户状态 |
+| [Keycloak 控制台](http://localhost:18400/ch04/admin/) | 18400 | [/ch04/admin/](http://localhost:18400/ch04/admin/) | `admin` | `admin` | 查看 `demo` Realm 的用户和客户端 |
 
 ## 测试步骤
 
@@ -38,3 +38,7 @@
 ## 单独开发
 
 用 JDK 21 和 Maven 打开本目录的 [pom.xml](pom.xml)。[应用源码](src/main/java/demo/keycloak/ch04/) 和 [页面、配置与 SQL](src/main/resources/) 都在本章内。运行 `mvn clean verify` 可生成 `target/chapter-04-app-authorization-1.0.0.jar`。修改后再次执行 `docker compose up --build -d` 即可运行本章的新版本。
+
+## 持久层与回归
+
+AccountMapper 使用 MyBatis-Plus 按 subject 读取启用账号，AccountEntity 只在服务内部使用。RecordMapper.xml 让列表、审核和重复审核检查复用相同的数据范围。越界单据按不存在处理。自定义 SQL 位于 src/main/resources/mapper。执行 mvn clean test 和 mvn clean package，再启动本章并按上表验证。

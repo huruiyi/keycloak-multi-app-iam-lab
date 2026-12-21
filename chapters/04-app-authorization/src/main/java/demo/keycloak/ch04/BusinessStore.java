@@ -3,80 +3,69 @@ package demo.keycloak.ch04;
 import java.util.List;
 
 import demo.keycloak.ch04.Permissions.Scope;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-@Repository
+@Service
 class BusinessStore {
-    private static final String VISIBLE = """
-            tenant_id = 0 and (:scope = 'TENANT' or (:scope = 'OWN' and owner_subject = :subject))
-            """;
-    private final JdbcClient jdbc;
+    private final AccountMapper accounts;
+    private final RecordMapper records;
 
-    BusinessStore(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+    BusinessStore(AccountMapper accounts, RecordMapper records) {
+        this.accounts = accounts;
+        this.records = records;
     }
 
     Account map(String subject, String username, String name) {
-        jdbc.sql("""
-                insert into sys_user (subject, username, real_name) values (:subject, :username, :name)
-                on conflict (subject) do nothing
-                """).param("subject", subject).param("username", username).param("name", name).update();
+        accounts.provision(subject, username, name);
         return requireEnabled(subject);
     }
 
     Account requireEnabled(String subject) {
-        return jdbc.sql("""
-                select id, subject, username, real_name, enabled from sys_user where subject = :subject and enabled
-                """).param("subject", subject).query(Account.class).optional()
+        return java.util.Optional.ofNullable(accounts.selectOne(Wrappers.<AccountEntity>lambdaQuery()
+                        .eq(AccountEntity::getSubject, subject)
+                        .eq(AccountEntity::getEnabled, true))).map(Account::from)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "应用账号未开通或已停用"));
     }
 
     List<Account> accounts() {
-        return jdbc.sql("select id, subject, username, real_name, enabled from sys_user order by id")
-                .query(Account.class).list();
+        return accounts.selectList(Wrappers.<AccountEntity>lambdaQuery().orderByAsc(AccountEntity::getId))
+                .stream().map(Account::from).toList();
     }
 
     void setEnabled(String subject, boolean enabled) {
-        int changed = jdbc.sql("update sys_user set enabled = :enabled where subject = :subject")
-                .param("enabled", enabled).param("subject", subject).update();
+        int changed = accounts.update(Wrappers.<AccountEntity>lambdaUpdate()
+                .eq(AccountEntity::getSubject, subject).set(AccountEntity::getEnabled, enabled));
         if (changed == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "应用账号不存在");
         }
     }
 
     List<BusinessRecord> records(String subject, Scope scope) {
-        return scoped(jdbc.sql("""
-                select id, tenant_id, org_id, title, status from business_record where
-                """ + VISIBLE + " order by id"), subject, scope)
-                .query(BusinessRecord.class).list();
+        return records.visible(subject, scope.name());
     }
 
+    @org.springframework.transaction.annotation.Transactional
     boolean approve(long id, String subject, Scope scope) {
-        int changed = scoped(jdbc.sql("""
-                update business_record set status = 'APPROVED' where id = :id and status = 'OPEN' and
-                """ + VISIBLE)
-                        .param("id", id), subject, scope).update();
+        int changed = records.approve(id, subject, scope.name());
         if (changed > 0) {
             return true;
         }
         // 只在相同授权范围内判断重复审核，其他单据仍按不存在处理。
-        boolean approved = scoped(jdbc.sql("""
-                select exists(select 1 from business_record where id = :id and status = 'APPROVED' and
-                """ + VISIBLE + ")").param("id", id), subject, scope).query(Boolean.class).single();
+        boolean approved = records.approved(id, subject, scope.name());
         if (!approved) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "业务单据不存在或不在授权数据范围内");
         }
         return false;
     }
 
-    private JdbcClient.StatementSpec scoped(JdbcClient.StatementSpec query, String subject, Scope scope) {
-        return query.param("subject", subject).param("scope", scope.name());
+    record Account(long id, String subject, String username, String realName, boolean enabled) {
+        static Account from(AccountEntity row) {
+            return new Account(row.getId(), row.getSubject(), row.getUsername(), row.getRealName(), row.getEnabled());
+        }
     }
-
-    record Account(long id, String subject, String username, String realName, boolean enabled) {}
 
     record BusinessRecord(long id, long tenantId, long orgId, String title, String status) {}
 }
