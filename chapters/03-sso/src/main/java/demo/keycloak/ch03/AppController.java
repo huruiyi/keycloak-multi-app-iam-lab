@@ -1,10 +1,7 @@
 package demo.keycloak.ch03;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-
 import demo.keycloak.ch03.DemoApplication.Settings;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
@@ -15,6 +12,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 @Controller
 class AppController {
@@ -60,7 +61,10 @@ class AppController {
     }
 
     @PostMapping("/admin/accounts")
-    String account(@RequestParam String target, @RequestParam boolean enabled, Authentication authentication) {
+    String account(
+            @RequestParam String target,
+            @RequestParam boolean enabled,
+            Authentication authentication) {
         requireMappingAdmin(authentication);
         if (target.equals(authentication.getName())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不能修改自己的状态");
@@ -83,12 +87,33 @@ class AppController {
         var user = (OidcUser) authentication.getPrincipal();
         String subject = user.getSubject();
         String username = Objects.requireNonNullElse(user.getPreferredUsername(), subject);
-        var account = business.map(subject, username, Objects.requireNonNullElse(user.getFullName(), username));
-        Map<String, Object> access = Map.of("roles", List.of(), "permissions", Map.of(), "menus", List.of());
-        return new View(account.subject(), account.id(), account.username(), account.realName(),
-                null, null, 0, access, user.getClaim("organization"));
+        var account =
+                business.map(
+                        subject,
+                        username,
+                        Objects.requireNonNullElse(user.getFullName(), username));
+        Map<String, Object> access =
+                Map.of("roles", List.of(), "permissions", Map.of(), "menus", List.of());
+        return new View(
+                account.subject(),
+                account.id(),
+                account.username(),
+                account.realName(),
+                null,
+                null,
+                0,
+                access,
+                user.getClaim("organization"));
     }
 
-    record View(String subject, long userId, String username, String realName, Object directory,
-                Object activeTenant, long orgId, Map<String, Object> access, Object keycloakOrganizations) {}
+    record View(
+            String subject,
+            long userId,
+            String username,
+            String realName,
+            Object directory,
+            Object activeTenant,
+            long orgId,
+            Map<String, Object> access,
+            Object keycloakOrganizations) {}
 }
