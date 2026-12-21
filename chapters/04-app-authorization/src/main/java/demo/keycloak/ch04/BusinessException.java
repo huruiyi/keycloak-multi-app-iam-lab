@@ -1,7 +1,11 @@
 package demo.keycloak.ch04;
 
 final class BusinessException extends RuntimeException {
-    enum Kind { DENIED, MISSING, INVALID }
+    enum Kind {
+        DENIED,
+        MISSING,
+        INVALID
+    }
 
     final Kind kind;
 

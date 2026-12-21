@@ -1,26 +1,40 @@
 package demo.keycloak.ch04;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 class MapperTest {
     @Test
     void customStatementsMatchInterfaces() throws Exception {
         var configuration = new MybatisConfiguration();
-        var resources = new PathMatchingResourcePatternResolver().getResources("classpath:mapper/*.xml");
+        var resources =
+                new PathMatchingResourcePatternResolver().getResources("classpath:mapper/*.xml");
         assertTrue(resources.length > 0);
         for (var resource : resources) {
             try (var stream = resource.getInputStream()) {
-                new XMLMapperBuilder(stream, configuration, resource.toString(), configuration.getSqlFragments()).parse();
+                new XMLMapperBuilder(
+                                stream,
+                                configuration,
+                                resource.toString(),
+                                configuration.getSqlFragments())
+                        .parse();
             }
-            var type = Class.forName("demo.keycloak.ch04." + resource.getFilename().replace(".xml", ""));
+            var type =
+                    Class.forName(
+                            "demo.keycloak.ch04." + resource.getFilename().replace(".xml", ""));
             assertTrue(configuration.hasMapper(type));
             for (var method : type.getDeclaredMethods()) {
-                assertTrue(configuration.hasStatement(type.getName() + "." + method.getName()), method.getName());
+                assertTrue(
+                        configuration.hasStatement(type.getName() + "." + method.getName()),
+                        method.getName());
             }
         }
     }
@@ -35,8 +49,7 @@ class MapperTest {
         org.mockito.Mockito.when(mapper.approved(1L, "owner", "OWN")).thenReturn(true);
         assertTrue(store.approve(1L, "owner", scope));
         assertFalse(store.approve(1L, "owner", scope));
-        var denied = assertThrows(BusinessException.class,
-                () -> store.approve(1L, "other", scope));
+        var denied = assertThrows(BusinessException.class, () -> store.approve(1L, "other", scope));
         assertEquals(BusinessException.Kind.MISSING, denied.kind);
         var errors = new RequestErrors();
         assertEquals(404, errors.businessJson(denied).getStatusCode().value());

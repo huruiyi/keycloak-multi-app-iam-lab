@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 class RecordEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
+
     private Long tenantId;
     private Long orgId;
     private String ownerSubject;

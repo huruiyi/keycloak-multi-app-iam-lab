@@ -1,11 +1,9 @@
 package demo.keycloak.ch04;
 
-import java.util.List;
-import java.util.Objects;
-
 import demo.keycloak.ch04.BusinessStore.BusinessRecord;
 import demo.keycloak.ch04.DemoApplication.Settings;
 import demo.keycloak.ch04.Permissions.Access;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
@@ -16,8 +14,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.List;
+import java.util.Objects;
 
 @Controller
 class AppController {
@@ -38,7 +39,8 @@ class AppController {
         model.addAttribute("title", settings.title());
         model.addAttribute("view", view);
         model.addAttribute("mappingAdmin", hasMappingAdmin(authentication));
-        model.addAttribute("records", view.access().allows(Permissions.READ) ? records(view) : List.of());
+        model.addAttribute(
+                "records", view.access().allows(Permissions.READ) ? records(view) : List.of());
         return "home";
     }
 
@@ -64,11 +66,13 @@ class AppController {
     }
 
     @PostMapping("/records/{id}/approve")
-    String approve(@PathVariable long id, Authentication authentication, RedirectAttributes redirect) {
+    String approve(
+            @PathVariable long id, Authentication authentication, RedirectAttributes redirect) {
         View view = view(authentication);
-        boolean changed = business.approve(id, view.subject(), view.access().require(Permissions.APPROVE));
-        redirect.addFlashAttribute("recordNotice", changed
-                ? "单据 #" + id + " 已通过审核。" : "单据 #" + id + " 已审核，无需重复操作。");
+        boolean changed =
+                business.approve(id, view.subject(), view.access().require(Permissions.APPROVE));
+        redirect.addFlashAttribute(
+                "recordNotice", changed ? "单据 #" + id + " 已通过审核。" : "单据 #" + id + " 已审核，无需重复操作。");
         return "redirect:/#records";
     }
 
@@ -82,7 +86,10 @@ class AppController {
     }
 
     @PostMapping("/admin/accounts")
-    String account(@RequestParam String target, @RequestParam boolean enabled, Authentication authentication) {
+    String account(
+            @RequestParam String target,
+            @RequestParam boolean enabled,
+            Authentication authentication) {
         requireMappingAdmin(authentication);
         if (target.equals(authentication.getName())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不能修改自己的状态");
@@ -98,14 +105,24 @@ class AppController {
         model.addAttribute("roles", permissions.catalog(settings.appCode()));
         model.addAttribute("assignedRoles", permissions.assignedRoles(settings.appCode()));
         var candidates = business.accounts();
-        model.addAttribute("accounts", candidates.stream()
-                .filter(account -> account.enabled() && !account.subject().equals(view.subject())).toList());
+        model.addAttribute(
+                "accounts",
+                candidates.stream()
+                        .filter(
+                                account ->
+                                        account.enabled()
+                                                && !account.subject().equals(view.subject()))
+                        .toList());
         return "roles";
     }
 
     @PostMapping("/admin/roles")
-    String changeRole(@RequestParam String target, @RequestParam String role, @RequestParam boolean grant,
-                      Authentication authentication, RedirectAttributes redirect) {
+    String changeRole(
+            @RequestParam String target,
+            @RequestParam String role,
+            @RequestParam boolean grant,
+            Authentication authentication,
+            RedirectAttributes redirect) {
         View view = requireRoleAdmin(authentication);
         if (target.equals(view.subject())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不能修改自己的授权");
@@ -145,12 +162,32 @@ class AppController {
         var user = (OidcUser) authentication.getPrincipal();
         String subject = user.getSubject();
         String username = Objects.requireNonNullElse(user.getPreferredUsername(), subject);
-        var account = business.map(subject, username, Objects.requireNonNullElse(user.getFullName(), username));
+        var account =
+                business.map(
+                        subject,
+                        username,
+                        Objects.requireNonNullElse(user.getFullName(), username));
         var access = permissions.access(account.subject(), settings.appCode());
-        return new View(account.subject(), account.id(), account.username(), account.realName(),
-                null, null, 0, access, user.getClaim("organization"));
+        return new View(
+                account.subject(),
+                account.id(),
+                account.username(),
+                account.realName(),
+                null,
+                null,
+                0,
+                access,
+                user.getClaim("organization"));
     }
 
-    record View(String subject, long userId, String username, String realName, Object directory,
-                Object activeTenant, long orgId, Access access, Object keycloakOrganizations) {}
+    record View(
+            String subject,
+            long userId,
+            String username,
+            String realName,
+            Object directory,
+            Object activeTenant,
+            long orgId,
+            Access access,
+            Object keycloakOrganizations) {}
 }

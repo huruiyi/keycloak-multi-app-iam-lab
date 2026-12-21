@@ -1,7 +1,8 @@
 package demo.keycloak.ch04;
 
-import org.apache.ibatis.annotations.Mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+
+import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
 interface AccountMapper extends BaseMapper<AccountEntity> {
