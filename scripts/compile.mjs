@@ -6,7 +6,7 @@ const check = process.argv.includes('--check');
 for (const [source, outputs] of Object.entries(targets)) {
   const options = {
     noImplicitReturns: true,
-    strict: ['roles.ts', 'examples.ts', 'ui.ts'].includes(source),
+    strict: true,
     target: ts.ScriptTarget.ES2024,
     module: ts.ModuleKind.None,
     types: [],

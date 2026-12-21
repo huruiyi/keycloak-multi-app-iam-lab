@@ -1,4 +1,5 @@
 // Generated from frontend/authorization.ts by pnpm run build
+"use strict";
 function linkOptions(parent, child, emptyMessage = '暂无选项') {
     const options = Array.from(child.options);
     function refresh(selectedValue) {
@@ -10,7 +11,7 @@ function linkOptions(parent, child, emptyMessage = '暂无选项') {
         }
         child.replaceChildren(...available);
         child.selectedIndex = 0;
-        if (available.some((option) => option.value === selectedValue)) {
+        if (selectedValue !== undefined && available.some((option) => option.value === selectedValue)) {
             child.value = selectedValue;
         }
     }
@@ -28,7 +29,13 @@ if (membership) {
         }
         event.preventDefault();
         const dialog = document.querySelector('#remove-tenant');
+        if (!dialog) {
+            return;
+        }
         const form = dialog.querySelector('form');
+        if (!form) {
+            return;
+        }
         form.elements.target.value = target.value;
         form.elements.tenant.value = tenant.value;
         dialog.querySelector('[data-username]').textContent = target.selectedOptions[0].textContent;
@@ -65,7 +72,7 @@ function showView() {
     const dialog = document.querySelector('dialog[open]');
     if (dialog) {
         if (dialog.dataset.dirty && !window.confirm('切换页面会放弃尚未保存的内容，是否继续？')) {
-            history.pushState(null, '', links.find((link) => link.hasAttribute('aria-current')).hash);
+            history.pushState(null, '', links.find((link) => link.hasAttribute('aria-current'))?.hash ?? location.hash);
             rememberSelection();
             return;
         }
@@ -94,7 +101,9 @@ function selectUser(button) {
     for (const form of managementForms) {
         const target = form.elements.target;
         const subject = button?.dataset.subject;
-        const value = Array.from(target.options).some((option) => option.value === subject) ? subject : '';
+        const value = Array.from(target.options).some((option) => option.value === subject)
+            ? (subject ?? '')
+            : '';
         if (target.value !== value) {
             target.value = value;
             // 只刷新本表单的联动选项，不再触发跨表单的用户选择。
@@ -103,7 +112,7 @@ function selectUser(button) {
         updateActions(form);
     }
 }
-const managementForms = [membership, authorization].filter(Boolean);
+const managementForms = [membership, authorization].filter((f) => f !== null);
 for (const form of managementForms) {
     form.addEventListener('change', (event) => {
         if (event.target === form.elements.target) {
@@ -140,21 +149,27 @@ for (const user of users) {
 }
 for (const button of document.querySelectorAll('[data-dialog]')) {
     button.addEventListener('click', () => {
-        const dialog = document.getElementById(button.dataset.dialog);
+        const dialog = document.getElementById(button.dataset.dialog ?? '');
+        if (!dialog) {
+            return;
+        }
         const form = dialog.querySelector('form');
+        if (!form) {
+            return;
+        }
         form.reset();
         delete dialog.dataset.dirty;
         if (dialog.id !== 'create') {
-            form.elements.target.value = currentUser.dataset.subject;
+            form.elements.target.value = currentUser?.dataset.subject ?? '';
         }
         if (dialog.id === 'edit-profile') {
-            form.elements.realName.defaultValue = button.dataset.name;
+            form.elements.realName.defaultValue = button.dataset.name ?? '';
             form.elements.email.defaultValue = button.dataset.email || '';
             form.elements.phone.defaultValue = button.dataset.phone || '';
         }
         if (dialog.id === 'reset-password') {
             dialog.querySelector('[data-username]').textContent =
-                currentUser.querySelector('.identity span').textContent;
+                currentUser?.querySelector('.identity span')?.textContent ?? '';
         }
         dialog.showModal();
     });
@@ -182,7 +197,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
     dialog.addEventListener('close', clearWarning);
 }
 for (const button of document.querySelectorAll('[data-close]')) {
-    button.addEventListener('click', () => button.closest('dialog').close());
+    button.addEventListener('click', () => button.closest('dialog')?.close());
 }
 const retire = document.querySelector('#retire');
 for (const button of document.querySelectorAll('[data-archive]')) {
@@ -190,10 +205,10 @@ for (const button of document.querySelectorAll('[data-archive]')) {
         event.preventDefault();
         retire.returnValue = '';
         retire.querySelector('[data-username]').textContent =
-            currentUser.querySelector('.identity span').textContent;
+            currentUser?.querySelector('.identity span')?.textContent ?? '';
         retire.addEventListener('close', () => {
             if (retire.returnValue === 'archive') {
-                button.form.requestSubmit(button);
+                button.form?.requestSubmit(button);
             }
         }, { once: true });
         retire.showModal();
@@ -202,12 +217,15 @@ for (const button of document.querySelectorAll('[data-archive]')) {
 for (const button of document.querySelectorAll('[data-copy]')) {
     button.addEventListener('click', async () => {
         const code = button.previousElementSibling;
+        if (!code) {
+            return;
+        }
         try {
-            await navigator.clipboard.writeText(code.textContent);
+            await navigator.clipboard.writeText(code.textContent ?? '');
             notify('已复制 Keycloak ID');
         }
         catch {
-            window.getSelection().selectAllChildren(code);
+            window.getSelection()?.selectAllChildren(code);
             notify('已选中 Keycloak ID，请手动复制');
         }
     });
@@ -227,7 +245,7 @@ function rememberSelection() {
 }
 function restoreSelection(reload = false) {
     const saved = history.state?.selection;
-    const subject = saved?.subject || document.querySelector('main').dataset.selected;
+    const subject = saved?.subject || document.querySelector('main')?.dataset.selected;
     const user = users.find((item) => item.dataset.subject === subject);
     selectUser(user || users[0]);
     if (!saved || !user) {

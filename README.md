@@ -1435,7 +1435,7 @@ pnpm run typecheck
 pnpm run test:session
 ```
 
-类型检查同时比对已提交的脚本。会话测试用 Playwright 拦截网络请求，需本机有 Chromium（可用 `pnpm exec playwright install chromium` 安装）。启动实验环境后再用 `pnpm test` 验证真实登录流程。按钮可见性仅用于交互提示，最终授权由服务端执行。
+所有入口启用 TypeScript 严格模式，类型检查同时比对已提交的脚本。CH08 的成员与岗位管理代码位于 [members.ts](frontend/members.ts)，与 [admin.ts](frontend/admin.ts) 一起编译到权限中心的 admin.js。会话测试用 Playwright 拦截网络请求，需本机有 Chromium（可用 `pnpm exec playwright install chromium` 安装）。启动目标章节后运行 `pnpm test 6` 或 `pnpm test 8` 验证该章真实登录流程。按钮可见性仅用于交互提示，最终授权由服务端执行。
 
 
 ## 工程验收入口

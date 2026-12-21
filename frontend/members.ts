@@ -6,9 +6,10 @@ function members() {
         <div class="grow"></div><span>当前租户 ${model.users.length} 名成员</span></div><div id="content"></div></section>`;
   memberList();
 }
-const roleNames = (ids) => ids.map((id) => byId(model.policies, id)?.name || '').join('、') || '—';
-const directRoles = (sub) => model.bindings.filter((x) => x.subject === sub).map((x) => x.role_id);
-const postRoles = (post) => model.posts.filter((x) => x.post === post).map((x) => x.role_id);
+const roleNames = (ids: number[]) =>
+  ids.map((id) => model.policies.find((item) => item.id === id)?.name || '').join('、') || '—';
+const directRoles = (sub: string) => model.bindings.filter((x) => x.subject === sub).map((x) => x.role_id);
+const postRoles = (post: string) => model.posts.filter((x) => x.post === post).map((x) => x.role_id);
 function memberList() {
   const list = model.users.filter((u) =>
     [u.username, u.name, u.post, byId(model.orgs, u.org).name]
@@ -67,7 +68,7 @@ function assign(subject?: string) {
   }
   load();
 }
-async function effective(subject) {
+async function effective(subject: string) {
   const d = await api(
     `/admin/effective?tenant=${tenant}&app=${product}&subject=${encodeURIComponent(subject)}`,
   );
@@ -94,7 +95,14 @@ async function effective(subject) {
   draw();
 }
 async function events() {
-  const data = await api(
+  const data: {
+    revision: number;
+    created_at: string;
+    tenant: number;
+    action: string;
+    detail: string;
+    actor: string;
+  }[] = await api(
     `/admin/events?app=${product}&tenant=${tenant}&q=${encodeURIComponent(eventQuery)}&page=${page}`,
   );
   workspace.innerHTML =
@@ -116,7 +124,10 @@ async function events() {
         <div class="pager"><button data-cmd="prev" ${page === 0 ? 'disabled' : ''}>上一页</button>第 ${page + 1} 页<button data-cmd="next" ${data.length <= 20 ? 'disabled' : ''}>下一页</button></div></div>`;
   for (const el of $$('[data-cmd^="log:"]')) {
     el.onclick = () => {
-      const row = data.find((x) => x.revision === +el.dataset.cmd.split(':')[1]);
+      const row = data.find((x) => x.revision === Number(el.dataset.cmd?.split(':')[1]));
+      if (!row) {
+        return;
+      }
       modal(row.action + ' · V' + row.revision, `<pre>${e(row.detail)}</pre>`, null, '', true);
     };
   }

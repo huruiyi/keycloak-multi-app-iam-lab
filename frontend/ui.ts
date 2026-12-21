@@ -10,7 +10,7 @@ type Control = HTMLElement & {
 };
 const $ = (q: string, root: ParentNode = document) => root.querySelector<Control>(q)!;
 const $$ = (q: string, root: ParentNode = document) => Array.from(root.querySelectorAll<Control>(q));
-const app = document.body.dataset.app;
+const app = document.body.dataset.app ?? '';
 const workspace = $('#main'),
   dialog = $('#dialog');
 const e = (v: unknown) =>
@@ -71,9 +71,9 @@ const scopes: Record<string, string> = {
   TENANT: '整个租户',
   CUSTOM: '指定部门',
 };
-const fieldModes = { HIDDEN: '隐藏金额', VIEW: '金额只读', EDIT: '金额可编辑' };
+const fieldModes: Record<string, string> = { HIDDEN: '隐藏金额', VIEW: '金额只读', EDIT: '金额可编辑' };
 const scopeName = (v: string) => scopes[v?.split(':')[0]] ?? '未授权';
-const actionNames = {
+const actionNames: Record<string, string> = {
   read: '查看',
   create: '新增',
   update: '编辑',
@@ -170,7 +170,7 @@ function showFailure(err: unknown) {
 function modal(
   title: string,
   content: string,
-  submit?: (fields: Record<string, string>) => unknown,
+  submit?: ((fields: Record<string, string>) => unknown) | null,
   ok = '确认',
   wide = false,
 ) {

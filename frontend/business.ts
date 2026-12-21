@@ -1,19 +1,59 @@
 'use strict';
-let current,
-  resource,
-  data,
+interface NavItem {
+  code: string;
+  module: string;
+  moduleCode: string;
+  folder: string;
+  name: string;
+}
+type Choice = { id: number; name: string };
+type AccessRule = { scope: string; customOrg: number; amount: string; source: string };
+interface Identity {
+  org: number;
+  tenant: number;
+  tenants: Choice[];
+  departments: Choice[];
+  menus: NavItem[];
+  roles: string[];
+  rules: Record<string, AccessRule[]>;
+  name: string;
+  revision: number;
+}
+type Field = { key: string; type: string; label: string; options: string[] };
+interface BusinessRecord {
+  id: number;
+  org: number;
+  title: string;
+  author: string;
+  reviewer: string;
+  status: string;
+  version: number;
+  details: Record<string, string>;
+  amount: number | null;
+  actions: string[];
+  editAmount: boolean;
+}
+interface Listing {
+  rows: BusinessRecord[];
+  revision: number;
+  operations: Record<string, number>;
+  template: { titleLabel: string; amountLabel: string; fields: Field[]; example: string; kind: string };
+}
+let current: Identity,
+  resource: NavItem,
+  data: Listing,
   term = '',
   state = '',
   page = 0,
   navTerm = '',
   loading = false;
-const statuses = { OPEN: '待审核', APPROVED: '已通过', REJECTED: '已驳回' };
-const orgName = (id) => current.departments.find((d) => d.id === id)?.name;
+const statuses: Record<string, string> = { OPEN: '待审核', APPROVED: '已通过', REJECTED: '已驳回' };
+const orgName = (id: number) => current.departments.find((d) => d.id === id)?.name;
 const docUrl = (path = '', item?: { version: number }) =>
   `/api/documents/${resource.code}${path}?tenant=${current.tenant}` +
   (item ? '&version=' + item.version : '');
 const number = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
-const moduleIcons = {
+const moduleIcons: Record<string, string> = {
   office: 'wallet',
   supplies: 'box',
   seal: 'stamp',
@@ -171,8 +211,8 @@ async function load(tenant?: number, code?: string) {
   }
 }
 const workflow = () => data.template.kind === 'workflow';
-const kindLabel = { workflow: '审批业务', register: '业务台账', report: '查询报表' };
-function supports(action) {
+const kindLabel: Record<string, string> = { workflow: '审批业务', register: '业务台账', report: '查询报表' };
+function supports(action: string) {
   if (['read', 'export'].includes(action)) {
     return true;
   }
@@ -189,15 +229,15 @@ function filterField() {
     fields.find((f) => ['department', 'supplier', 'area', 'owner', 'team'].includes(f.key))
   );
 }
-function filterValue(row) {
-  return workflow() ? row.status : row.details[filterField()?.key];
+function filterValue(row: BusinessRecord) {
+  return workflow() ? row.status : row.details[filterField()?.key ?? ''];
 }
 function filterSelect() {
   const f = filterField();
   if (!workflow() && !f) {
     return '';
   }
-  const label = workflow() ? '审批状态' : f.label;
+  const label = workflow() ? '审批状态' : (f?.label ?? '');
   const values = workflow()
     ? Object.keys(statuses)
     : [...new Set(data.rows.map(filterValue).filter(Boolean))].sort();
@@ -210,7 +250,7 @@ function filterSelect() {
     '</select>'
   );
 }
-function cell(f, value) {
+function cell(f: Field, value: string) {
   if (!value) {
     return '—';
   }
@@ -227,7 +267,7 @@ function cell(f, value) {
   }
   return e(value);
 }
-const currency = (d) => (d.amount == null ? '••••' : number.format(d.amount));
+const currency = (d: BusinessRecord) => (d.amount == null ? '••••' : number.format(d.amount));
 function table() {
   const { titleLabel, amountLabel, fields } = data.template;
   const query = term.trim().toLowerCase();
@@ -283,7 +323,7 @@ function table() {
     `<div class="pager">共 ${rows.length} 条<div class="grow"></div><button data-cmd="prev" ${!page ? 'disabled' : ''}>上一页</button>
         ${page + 1} / ${pages}<button data-cmd="next" ${page + 1 === pages ? 'disabled' : ''}>下一页</button></div>`;
 }
-function showDetails(doc) {
+function showDetails(doc: BusinessRecord) {
   const { titleLabel, fields, amountLabel } = data.template;
   const entries = [[titleLabel, e(doc.title)], ...fields.map((f) => [f.label, cell(f, doc.details[f.key])])];
   if (amountLabel) {
@@ -303,7 +343,7 @@ function showDetails(doc) {
 function explain() {
   modal(
     resource.name + ' · 我的权限',
-    `<p>${e(current.name)} / ${e(current.tenants.find((t) => t.id === current.tenant).name)} / ${e(orgName(current.org))}</p>
+    `<p>${e(current.name)} / ${e(current.tenants.find((t) => t.id === current.tenant)?.name)} / ${e(orgName(current.org))}</p>
         <table><thead><tr><th>操作</th><th>来源</th><th>数据范围</th>${data.template.amountLabel ? '<th>金额</th>' : ''}</tr></thead>
         <tbody>${Object.entries(actionNames)
           .filter(([op]) => supports(op))
@@ -333,7 +373,7 @@ async function submit(path: string, body: unknown, method?: string, doc?: { vers
   toast('操作已完成');
   await load();
 }
-function editor(f, value) {
+function editor(f: Field, value?: string) {
   const name = 'field_' + f.key;
   if (f.type === 'choice') {
     return `<select required name="${name}">${opt('', '请选择', value)}${f.options.map((v) => opt(v, v, value)).join('')}</select>`;
@@ -344,7 +384,7 @@ function editor(f, value) {
     : 'maxlength="120"';
   return `<input required name="${name}" type="${numeric ? 'number' : f.type}" ${limits} value="${e(value)}">`;
 }
-function edit(doc = undefined) {
+function edit(doc?: BusinessRecord) {
   const { titleLabel, amountLabel, example, fields } = data.template;
   const canEdit = amountLabel && (doc ? doc.editAmount : data.operations.create === 2);
   modal(
@@ -406,7 +446,7 @@ function importRows() {
         .split(/\r?\n/)
         .map((line, i) => {
           const values = line.split(line.includes('\t') ? '\t' : ',').map((s) => s.trim());
-          if (values.length !== labels.length || (money && !/^\d+(\.\d{1,2})?$/.test(values.at(-1)))) {
+          if (values.length !== labels.length || (money && !/^\d+(\.\d{1,2})?$/.test(values.at(-1) ?? ''))) {
             throw Error('请核对第 ' + (i + 1) + ' 行的列数和金额。');
           }
           return {
@@ -422,7 +462,7 @@ function importRows() {
 }
 async function exportRows() {
   const { titleLabel, amountLabel, fields } = data.template;
-  const rows = await api(docUrl('/export'));
+  const rows: BusinessRecord[] = await api(docUrl('/export'));
   download(
     resource.code.replace(':', '-'),
     rows.map((d) => ({
@@ -444,7 +484,7 @@ commands(document, async (cmd) => {
   if (op === 'doc') {
     page = 0;
     navTerm = term = state = '';
-    return load(null, id);
+    return load(undefined, id);
   }
   if (op === 'prev' || op === 'next') {
     page += op === 'next' ? 1 : -1;

@@ -7,7 +7,7 @@ function members() {
         <div class="grow"></div><span>当前租户 ${model.users.length} 名成员</span></div><div id="content"></div></section>`;
     memberList();
 }
-const roleNames = (ids) => ids.map((id) => byId(model.policies, id)?.name || '').join('、') || '—';
+const roleNames = (ids) => ids.map((id) => model.policies.find((item) => item.id === id)?.name || '').join('、') || '—';
 const directRoles = (sub) => model.bindings.filter((x) => x.subject === sub).map((x) => x.role_id);
 const postRoles = (post) => model.posts.filter((x) => x.post === post).map((x) => x.role_id);
 function memberList() {
@@ -84,7 +84,10 @@ async function events() {
         <div class="pager"><button data-cmd="prev" ${page === 0 ? 'disabled' : ''}>上一页</button>第 ${page + 1} 页<button data-cmd="next" ${data.length <= 20 ? 'disabled' : ''}>下一页</button></div></div>`;
     for (const el of $$('[data-cmd^="log:"]')) {
         el.onclick = () => {
-            const row = data.find((x) => x.revision === +el.dataset.cmd.split(':')[1]);
+            const row = data.find((x) => x.revision === Number(el.dataset.cmd?.split(':')[1]));
+            if (!row) {
+                return;
+            }
             modal(row.action + ' · V' + row.revision, `<pre>${e(row.detail)}</pre>`, null, '', true);
         };
     }
@@ -102,7 +105,7 @@ const sections = {
     resources: ['菜单与接口', 'tree'],
     events: ['变更记录', 'clock'],
 };
-let area = 'roles', product = 'erp', tenant = 1, model, policy, detail, revision;
+let area = 'roles', product = 'erp', tenant = 1, model, policy = null, detail, revision;
 let moduleId = 1, folder = '', query = '', page = 0, filter = '', treeQuery = '', memberQuery = '', eventQuery = '';
 let switching = false;
 async function switchView(task) {
@@ -117,7 +120,7 @@ async function switchView(task) {
     }
     catch (err) {
         if (policy && $('#policy')) {
-            $('#policy').value = policy.id;
+            $('#policy').value = String(selectedPolicy().id);
         }
         else {
             showFailure(err);
@@ -136,7 +139,13 @@ const isMatrix = () => area === 'roles' || area === 'packages';
 const isPack = () => area === 'packages';
 const roles = () => model.policies.filter((r) => r.tenant);
 const packages = () => model.policies.filter((r) => !r.tenant);
-const byId = (arr, id) => arr.find((i) => i.id == id);
+function byId(arr, id) {
+    const row = arr.find((i) => i.id == id);
+    if (!row) {
+        throw Error('配置已变化，请刷新页面');
+    }
+    return row;
+}
 const mod = (id) => byId(model.modules, id);
 const menu = (id) => byId(model.menus, id);
 const path = (m) => [mod(m.module).name, m.folder, m.name].join(' / ');
@@ -147,7 +156,10 @@ const changes = () => [...new Set([...Object.keys(original), ...Object.keys(draf
 const packageChange = () => packs.join() !== originalPacks.join();
 const dirty = () => isMatrix() &&
     policy &&
-    (changes().length || packageChange() || amount !== policy.amount || policyName !== policy.name);
+    (changes().length ||
+        packageChange() ||
+        amount !== selectedPolicy().amount ||
+        policyName !== selectedPolicy().name);
 function leave() {
     return !dirty() || confirm('本页的授权修改尚未保存，确定放弃吗？');
 }
@@ -160,11 +172,17 @@ window.addEventListener('beforeunload', (event) => {
         event.returnValue = true;
     }
 });
+function selectedPolicy() {
+    if (!policy) {
+        throw Error('请先选择角色或权限包');
+    }
+    return policy;
+}
 function reset() {
     draft = { ...original };
     packs = [...originalPacks];
-    amount = policy.amount;
-    policyName = policy.name;
+    amount = selectedPolicy().amount;
+    policyName = selectedPolicy().name;
     inherited = {};
     for (const g of detail.inherited) {
         (inherited[key(g.menu, g.action)] ??= []).push(g);
@@ -193,7 +211,10 @@ async function refresh(id) {
         selected.clear();
         if (isMatrix()) {
             const list = isPack() ? packages() : roles();
-            const p = byId(list, id) || list[0];
+            const p = list.find((item) => item.id === id) || list[0];
+            if (!p) {
+                throw Error('当前没有可用的角色或权限包');
+            }
             await choose(p.id);
             if (isPack() && detail.grants.length) {
                 moduleId = menu(detail.grants[0].menu).module;
@@ -240,8 +261,8 @@ async function render() {
         headline(sections[area][0], operations) +
             (isMatrix()
                 ? `<section class="panel context">
-          <label><span>${isPack() ? '当前权限包' : '当前角色'}</span><select id="policy">${opts(isPack() ? packages() : roles(), policy.id)}</select></label>
-          <span class="context-info">${isPack() ? `跨租户共享 · ${policy.refs} 个关联角色` : `${policy.members} 名成员`}</span>
+          <label><span>${isPack() ? '当前权限包' : '当前角色'}</span><select id="policy">${opts(isPack() ? packages() : roles(), selectedPolicy().id)}</select></label>
+          <span class="context-info">${isPack() ? `跨租户共享 · ${selectedPolicy().refs} 个关联角色` : `${selectedPolicy().members} 名成员`}</span>
           <div class="grow"></div>${isPack() ? '' : btn('compare', '角色对比', 'compare', 'plain')}
           ${btn('settings', isPack() ? '权限包设置' : '角色设置', 'tune', 'plain')}</section>`
                 : '') +
@@ -314,7 +335,7 @@ function renderList() {
     const list = filtered();
     page = Math.max(0, Math.min(page, Math.ceil(list.length / PAGE) - 1));
     const slice = list.slice(page * PAGE, (page + 1) * PAGE);
-    const active = mod(moduleId);
+    const active = model.modules.find((item) => item.id === moduleId);
     const trail = query.trim()
         ? '搜索结果'
         : active
@@ -466,7 +487,9 @@ function settings() {
         renderList();
     }, '应用到草稿', true);
 }
-const scopeText = (v) => v?.startsWith('CUSTOM:') ? '指定 · ' + byId(model.orgs, v.split(':')[1])?.name : scopeName(v);
+const scopeText = (v) => v?.startsWith('CUSTOM:')
+    ? '指定 · ' + model.orgs.find((o) => o.id === Number(v.split(':')[1]))?.name
+    : scopeName(v);
 function difference(keys, before, after) {
     if (!keys.length) {
         return '';
@@ -486,8 +509,8 @@ function preview() {
     const keys = changes();
     const fromIds = (ids) => ids.map((id) => byId(model.policies, id).name).join('、') || '无';
     const labels = [
-        [policy.name, policyName, '名称'],
-        [fieldModes[policy.amount], fieldModes[amount], '金额字段'],
+        [selectedPolicy().name, policyName, '名称'],
+        [fieldModes[selectedPolicy().amount], fieldModes[amount], '金额字段'],
         [fromIds(originalPacks), fromIds(packs), '关联权限包'],
     ]
         .filter(([a, b]) => a !== b)
@@ -496,11 +519,11 @@ function preview() {
     const affected = detail.affected.map((t) => `${t.tenant} / ${t.role}（${t.members} 人）`).join('、');
     const noRead = model.menus.filter((m) => !permitted(m, 'read') && actions().some((a) => permitted(m, a))).length;
     modal('确认授权变更', `<h3>${e(policyName)} · ${product.toUpperCase()} · ${isPack() ? '所有引用租户' : e(byId(model.tenants, tenant).name)}</h3>
-        <p>${isPack() ? '关联角色　' + e(affected || '暂无') : policy.members + ' 名关联成员'}　直接权限变更 ${keys.length} 项</p>
+        <p>${isPack() ? '关联角色　' + e(affected || '暂无') : selectedPolicy().members + ' 名关联成员'}　直接权限变更 ${keys.length} 项</p>
         ${noRead ? `<p class="pending">${noRead} 个菜单仅分配了操作权限，需要另有查看权限才能使用。</p>` : ''}
         ${labels}${difference(keys, original, draft)}`, () => commit({
         op: 'save',
-        id: policy.id,
+        id: selectedPolicy().id,
         name: policyName,
         amount,
         ids: packs,
@@ -511,7 +534,7 @@ function preview() {
     }), '确认保存', true);
 }
 function compare() {
-    const list = roles().filter((r) => r.id !== policy.id);
+    const list = roles().filter((r) => r.id !== selectedPolicy().id);
     modal('角色对比', `<label>将 ${e(policyName)} 的当前草稿与以下角色对比<select id="other">${opts(list)}</select></label><div id="diff"></div>`, null, '', true);
     async function show() {
         const id = +$('#other').value;
@@ -587,7 +610,9 @@ function moduleEditor(create) {
         <p>${create ? '新模块默认仅为当前租户开通，其他租户可单独开通。保存后可继续新增菜单。' : '修改名称会同步到本应用的所有租户。'}</p>`, (v) => commit({ op: 'saveModule', id: b?.id || 0, name: v.name, code: v.code }), '保存模块');
 }
 function menuEditor(id) {
-    const m = menu(id) || { module: moduleId || model.modules[0].id, folder, sort_order: 100, enabled: true };
+    const m = id
+        ? menu(id)
+        : { name: '', code: '', module: moduleId || model.modules[0].id, folder, sort_order: 100, enabled: true };
     modal(id ? '编辑菜单' : '新增菜单', `<label>所属模块<select name="module">${opts(model.modules, m.module)}</select></label>
         <label>目录<input required name="folder" list="catalogFolders" maxlength="48" placeholder="选择已有目录或新建" value="${e(m.folder)}"></label>
         <datalist id="catalogFolders"></datalist>
@@ -740,9 +765,9 @@ async function route(cmd) {
             if (!leave()) {
                 return;
             }
-            return modal(op === 'new' ? '新建' + (isPack() ? '权限包' : '角色') : '复制已保存的角色', `<label>名称<input name="name" maxlength="48" required value="${op === 'copy' ? e(policy.name) + ' 副本' : ''}"></label>`, (v) => commit({
+            return modal(op === 'new' ? '新建' + (isPack() ? '权限包' : '角色') : '复制已保存的角色', `<label>名称<input name="name" maxlength="48" required value="${op === 'copy' ? e(selectedPolicy().name) + ' 副本' : ''}"></label>`, (v) => commit({
                 op: op === 'copy' ? 'copy' : isPack() ? 'newPackage' : 'newRole',
-                id: policy.id,
+                id: selectedPolicy().id,
                 name: v.name,
             }), '创建');
         case 'find':
@@ -809,12 +834,14 @@ document.addEventListener('change', async (event) => {
             else {
                 selected.delete(+t.value);
             }
-            $('[data-cmd=move]').lastChild.textContent =
-                '批量调整' + (selected.size ? ' (' + selected.size + ')' : '');
+            const caption = $('[data-cmd=move]').lastChild;
+            if (caption) {
+                caption.textContent = '批量调整' + (selected.size ? ' (' + selected.size + ')' : '');
+            }
         }
         if (t.id === 'policy') {
             if (!leave()) {
-                t.value = policy.id;
+                t.value = String(selectedPolicy().id);
                 return;
             }
             await switchView(async () => {

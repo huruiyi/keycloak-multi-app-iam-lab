@@ -2,7 +2,7 @@
 'use strict';
 const $ = (q, root = document) => root.querySelector(q);
 const $$ = (q, root = document) => Array.from(root.querySelectorAll(q));
-const app = document.body.dataset.app;
+const app = document.body.dataset.app ?? '';
 const workspace = $('#main'), dialog = $('#dialog');
 const e = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const paths = {

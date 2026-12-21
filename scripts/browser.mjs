@@ -147,6 +147,11 @@ try {
         assert.ok(json);
       }
 
+      if (n === 3) {
+        await page.locator('[data-cmd="module:0"]').click();
+        await page.locator('#content .trail b').filter({ hasText: '全部模块' }).waitFor();
+        assert.equal(await page.locator('#content .trail b').innerText(), '全部模块');
+      }
       if (!writes || n === 2) {
         continue;
       }

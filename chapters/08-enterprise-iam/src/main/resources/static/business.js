@@ -171,14 +171,14 @@ function filterField() {
         fields.find((f) => ['department', 'supplier', 'area', 'owner', 'team'].includes(f.key)));
 }
 function filterValue(row) {
-    return workflow() ? row.status : row.details[filterField()?.key];
+    return workflow() ? row.status : row.details[filterField()?.key ?? ''];
 }
 function filterSelect() {
     const f = filterField();
     if (!workflow() && !f) {
         return '';
     }
-    const label = workflow() ? '审批状态' : f.label;
+    const label = workflow() ? '审批状态' : (f?.label ?? '');
     const values = workflow()
         ? Object.keys(statuses)
         : [...new Set(data.rows.map(filterValue).filter(Boolean))].sort();
@@ -269,7 +269,7 @@ function showDetails(doc) {
         .join('')}</dl>`);
 }
 function explain() {
-    modal(resource.name + ' · 我的权限', `<p>${e(current.name)} / ${e(current.tenants.find((t) => t.id === current.tenant).name)} / ${e(orgName(current.org))}</p>
+    modal(resource.name + ' · 我的权限', `<p>${e(current.name)} / ${e(current.tenants.find((t) => t.id === current.tenant)?.name)} / ${e(orgName(current.org))}</p>
         <table><thead><tr><th>操作</th><th>来源</th><th>数据范围</th>${data.template.amountLabel ? '<th>金额</th>' : ''}</tr></thead>
         <tbody>${Object.entries(actionNames)
         .filter(([op]) => supports(op))
@@ -300,7 +300,7 @@ function editor(f, value) {
         : 'maxlength="120"';
     return `<input required name="${name}" type="${numeric ? 'number' : f.type}" ${limits} value="${e(value)}">`;
 }
-function edit(doc = undefined) {
+function edit(doc) {
     const { titleLabel, amountLabel, example, fields } = data.template;
     const canEdit = amountLabel && (doc ? doc.editAmount : data.operations.create === 2);
     modal((doc ? '编辑' : '新增') + resource.name, `<p>${e(resource.module)} / ${e(orgName(doc?.org || current.org))}</p>
@@ -343,7 +343,7 @@ function importRows() {
             .split(/\r?\n/)
             .map((line, i) => {
             const values = line.split(line.includes('\t') ? '\t' : ',').map((s) => s.trim());
-            if (values.length !== labels.length || (money && !/^\d+(\.\d{1,2})?$/.test(values.at(-1)))) {
+            if (values.length !== labels.length || (money && !/^\d+(\.\d{1,2})?$/.test(values.at(-1) ?? ''))) {
                 throw Error('请核对第 ' + (i + 1) + ' 行的列数和金额。');
             }
             return {
@@ -376,7 +376,7 @@ commands(document, async (cmd) => {
     if (op === 'doc') {
         page = 0;
         navTerm = term = state = '';
-        return load(null, id);
+        return load(undefined, id);
     }
     if (op === 'prev' || op === 'next') {
         page += op === 'next' ? 1 : -1;
