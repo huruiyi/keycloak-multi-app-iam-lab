@@ -8,31 +8,7 @@
 	<meta http-equiv="Expires" content="0">
 	<th:block th:replace="~{fragments/head :: head}"></th:block>
 	<!-- 移除立即跳转的JavaScript，改为更安全的检查 -->
-	<script th:if="${username == null}">
-		console.log('用户名为空，但不立即跳转，等待页面完全加载后再检查');
-		document.addEventListener('DOMContentLoaded', function() {
-			// 延迟3秒后再检查，给认证过程充分时间
-			setTimeout(function() {
-				console.log('延迟检查用户认证状态');
-				// 通过API检查而不是依赖模板变量
-				fetch('/api/session/status')
-					.then(response => response.json())
-					.then(data => {
-						if (!data.authenticated) {
-							console.log('确认用户未认证，跳转到首页');
-							window.location.href = '/';
-						} else {
-							console.log('用户已认证，刷新页面以获取正确的用户信息');
-							window.location.reload();
-						}
-					})
-					.catch(error => {
-						console.error('检查认证状态失败:', error);
-						// 网络错误时不跳转，避免误判
-					});
-			}, 3000);
-		});
-	</script>
+	<script th:if="${username == null}" src="/js/home.js"></script>
 </head>
 <body>
 <nav class="navbar" th:if="${username != null}">

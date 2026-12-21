@@ -8,12 +8,7 @@
     <meta http-equiv="Expires" content="0">
     <th:block th:replace="~{fragments/head :: head}"></th:block>
     <title>退出成功 - App B</title>
-    <script>
-        // 3秒后自动跳转到首页
-        setTimeout(function() {
-            window.location.href = '/';
-        }, 3000);
-    </script>
+    <script src="/js/logout-success.js"></script>
 </head>
 <body>
     <div class="container" style="text-align: center; padding: 100px 0;">
@@ -40,21 +35,6 @@
         </div>
     </div>
 
-    <script>
-        // 倒计时显示
-        let countdown = 3;
-        const countdownElement = document.getElementById('countdown');
-        
-        const timer = setInterval(function() {
-            countdown--;
-            if (countdownElement) {
-                countdownElement.textContent = countdown;
-            }
-            
-            if (countdown <= 0) {
-                clearInterval(timer);
-            }
-        }, 1000);
-    </script>
+    <script src="/js/logout-success-timer.js"></script>
 </body>
 </html>

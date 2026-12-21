@@ -1,11 +1,11 @@
-import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
 
 const { SSO_TEST_USERNAME, SSO_TEST_PASSWORD } = process.env;
-assert(SSO_TEST_USERNAME && SSO_TEST_PASSWORD, "请设置双应用测试账户");
+assert(SSO_TEST_USERNAME && SSO_TEST_PASSWORD, '请设置双应用测试账户');
 const browser = await chromium.launch();
 try {
-  const origins = ["http://localhost:10000", "http://localhost:20000"];
+  const origins = ['http://localhost:10000', 'http://localhost:20000'];
   for (const o of origins) {
     for (let i = 0; i < 40; i++) {
       if (
@@ -22,36 +22,31 @@ try {
     ctx.setDefaultTimeout(7500);
     const a = await ctx.newPage(),
       b = await ctx.newPage();
-    for (const p of [a, b])
-      p.on("framenavigated", (f) => console.log(new URL(f.url()).pathname));
-    await a.goto(first + "/oauth2/authorization/keycloak");
-    await a.fill("#username", SSO_TEST_USERNAME);
-    await a.fill("#password", SSO_TEST_PASSWORD);
-    await a.click("#kc-login");
-    await a.waitForURL(first + "/home");
-    await b.goto(second + "/oauth2/authorization/keycloak");
-    await b.waitForURL(second + "/home");
+    for (const p of [a, b]) p.on('framenavigated', (f) => console.log(new URL(f.url()).pathname));
+    await a.goto(first + '/oauth2/authorization/keycloak');
+    await a.fill('#username', SSO_TEST_USERNAME);
+    await a.fill('#password', SSO_TEST_PASSWORD);
+    await a.click('#kc-login');
+    await a.waitForURL(first + '/home');
+    await b.goto(second + '/oauth2/authorization/keycloak');
+    await b.waitForURL(second + '/home');
     for (const o of origins)
-      assert.equal(
-        (await (await ctx.request.get(o + "/api/session/status")).json())
-          .authenticated,
-        true,
-      );
+      assert.equal((await (await ctx.request.get(o + '/api/session/status')).json()).authenticated, true);
     await a.click('form[action="/logout"] button');
-    await a.waitForURL(first + "/logout-success");
-    const terminated = await ctx.request.get(second + "/api/session/status", {
+    await a.waitForURL(first + '/logout-success');
+    const terminated = await ctx.request.get(second + '/api/session/status', {
       maxRedirects: 0,
     });
     assert.equal(terminated.status(), 302);
-    assert.equal(new URL(terminated.headers().location, second).pathname, "/");
+    assert.equal(new URL(terminated.headers().location, second).pathname, '/');
     for (const o of origins) {
-      const status = await ctx.request.get(o + "/api/session/status");
+      const status = await ctx.request.get(o + '/api/session/status');
       assert.equal(status.status(), 200);
       assert.equal((await status.json()).authenticated, false);
     }
     await b.reload();
-    assert.notEqual(b.url(), second + "/home");
-    console.log("PASS", first);
+    assert.notEqual(b.url(), second + '/home');
+    console.log('PASS', first);
     await ctx.close();
   }
 } finally {

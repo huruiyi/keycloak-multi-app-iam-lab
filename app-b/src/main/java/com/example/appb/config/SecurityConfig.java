@@ -26,7 +26,7 @@ public class SecurityConfig {
 
         http
             .authorizeHttpRequests(authorize -> authorize
-                .requestMatchers("/", "/error", "/webjars/**", "/logout", "/logout-success",
+                .requestMatchers("/", "/error", "/webjars/**", "/js/**", "/logout", "/logout-success",
                                 "/logout/connect/back-channel/keycloak", "/api/session/status",
                                 "/users/register", "/users/registration-success").permitAll()
                 .requestMatchers("/home", "/home/**").authenticated()

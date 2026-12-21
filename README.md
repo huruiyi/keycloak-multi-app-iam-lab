@@ -713,3 +713,18 @@ MIT License
 **注意**: 本项目仅用于学习和演示目的，生产环境使用前请进行充分的安全评估和测试。
 
 > 🚀 **快速开始**: 如果你是第一次接触 Keycloak，建议先阅读 [快速开始](#快速开始) 部分，然后按步骤操作。整个过程大约需要 30 分钟即可看到效果！
+
+## 前端开发与会话回归
+
+保留服务端模板和原有 Maven 启动方式。修改 `frontend/` 中的 TypeScript 后在仓库根目录执行以下命令。构建生成的浏览器脚本随项目提交，映射见 [targets.json](frontend/targets.json)。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run lint
+pnpm run format:check
+pnpm run build
+pnpm run typecheck
+pnpm run test:session
+```
+
+类型检查同时比对已提交的脚本。会话测试用 Playwright 拦截网络请求，需本机有 Chromium（可用 `pnpm exec playwright install chromium` 安装）。启动实验环境后再用 `pnpm test` 验证真实登录流程。按钮可见性仅用于交互提示，最终授权由服务端执行。
