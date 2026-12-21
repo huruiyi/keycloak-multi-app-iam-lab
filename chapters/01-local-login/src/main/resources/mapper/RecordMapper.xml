@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="demo.keycloak.ch01.RecordMapper">
+    <sql id="range">
+        tenant_id = 0 and (#{scope} = 'TENANT' or (#{scope} = 'OWN' and owner_subject = #{subject}))
+    </sql>
+
+    <select id="visible" resultType="demo.keycloak.ch01.BusinessStore$BusinessRecord">
+        select id, tenant_id, org_id, title, status from business_record
+        where <include refid="range"/> order by id desc
+    </select>
+
+    <update id="approve">
+        update business_record set status = 'APPROVED'
+        where id = #{id} and status = 'OPEN' and <include refid="range"/>
+    </update>
+
+    <select id="approved" resultType="boolean">
+        select exists(select 1 from business_record
+            where id = #{id} and status = 'APPROVED' and <include refid="range"/>)
+    </select>
+
+    <select id="createDemo" resultType="long" affectData="true" flushCache="true">
+        insert into business_record (tenant_id, org_id, owner_subject, title)
+        values (0, 0, #{subject}, #{title}) returning id
+    </select>
+</mapper>

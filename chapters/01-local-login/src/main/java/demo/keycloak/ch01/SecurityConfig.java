@@ -7,14 +7,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CsrfException;
-import org.springframework.jdbc.core.simple.JdbcClient;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
@@ -45,31 +42,13 @@ class SecurityConfig {
     }
 
     @Bean
-    UserDetailsService localUsers(JdbcClient jdbc) {
-        return username -> jdbc.sql("""
-                select username, password_hash, enabled from sys_user where username = :username
-                """).param("username", username).query((rs, row) ->
-                User.withUsername(rs.getString("username"))
-                        .password(rs.getString("password_hash"))
-                        .disabled(!rs.getBoolean("enabled"))
-                        .authorities("LOCAL_USER").build())
-                .optional().orElseThrow(() -> new UsernameNotFoundException(username));
+    UserDetailsService localUsers(LocalAccounts accounts) {
+        return accounts::load;
     }
 
     @Bean
-    ApplicationRunner seedLocalUser(JdbcClient jdbc, Settings settings, PasswordEncoder passwordEncoder) {
-        return args -> {
-            jdbc.sql("""
-                    insert into sys_user (subject, username, real_name, password_hash)
-                    values (:user, :user, :name, :hash) on conflict (subject) do nothing
-                    """)
-                    .param("user", settings.seedUser()).param("name", settings.seedUser())
-                    .param("hash", passwordEncoder.encode(settings.seedPassword())).update();
-            jdbc.sql("""
-                    insert into sys_user_role (subject, tenant_id, app_code, role_code)
-                    values (:user, 0, :app, 'manager') on conflict do nothing
-                    """)
-                    .param("user", settings.seedUser()).param("app", settings.appCode()).update();
-        };
+    ApplicationRunner seedLocalUser(LocalAccounts accounts, Settings settings, PasswordEncoder passwordEncoder) {
+        return args -> accounts.seed(settings.seedUser(), passwordEncoder.encode(settings.seedPassword()),
+                settings.appCode());
     }
 }
