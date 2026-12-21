@@ -1,16 +1,17 @@
 package demo.keycloak.ch07;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-
 import demo.keycloak.ch07.DemoApplication.Settings;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 @Controller
 class AppController {
@@ -52,12 +53,33 @@ class AppController {
         var user = (OidcUser) authentication.getPrincipal();
         String subject = user.getSubject();
         String username = Objects.requireNonNullElse(user.getPreferredUsername(), subject);
-        var account = business.map(subject, username, Objects.requireNonNullElse(user.getFullName(), username));
-        Map<String, Object> access = Map.of("roles", List.of(), "permissions", Map.of(), "menus", List.of());
-        return new View(account.subject(), account.id(), account.username(), account.realName(),
-                null, null, 0, access, user.getClaim("organization"));
+        var account =
+                business.map(
+                        subject,
+                        username,
+                        Objects.requireNonNullElse(user.getFullName(), username));
+        Map<String, Object> access =
+                Map.of("roles", List.of(), "permissions", Map.of(), "menus", List.of());
+        return new View(
+                account.subject(),
+                account.id(),
+                account.username(),
+                account.realName(),
+                null,
+                null,
+                0,
+                access,
+                user.getClaim("organization"));
     }
 
-    record View(String subject, long userId, String username, String realName, Object directory,
-                Object activeTenant, long orgId, Map<String, Object> access, Object keycloakOrganizations) {}
+    record View(
+            String subject,
+            long userId,
+            String username,
+            String realName,
+            Object directory,
+            Object activeTenant,
+            long orgId,
+            Map<String, Object> access,
+            Object keycloakOrganizations) {}
 }

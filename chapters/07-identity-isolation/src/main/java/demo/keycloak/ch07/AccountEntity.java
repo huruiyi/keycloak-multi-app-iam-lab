@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 class AccountEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
+
     private String subject;
     private String username;
     private String realName;
