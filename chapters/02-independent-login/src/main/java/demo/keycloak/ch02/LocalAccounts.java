@@ -1,6 +1,7 @@
 package demo.keycloak.ch02;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -16,12 +17,18 @@ class LocalAccounts {
     }
 
     UserDetails load(String username) {
-        var account = users.selectOne(Wrappers.<AccountEntity>lambdaQuery().eq(AccountEntity::getUsername, username));
+        var account =
+                users.selectOne(
+                        Wrappers.<AccountEntity>lambdaQuery()
+                                .eq(AccountEntity::getUsername, username));
         if (account == null) {
             throw new UsernameNotFoundException(username);
         }
-        return User.withUsername(account.getUsername()).password(account.getPasswordHash())
-                .disabled(!account.getEnabled()).authorities("LOCAL_USER").build();
+        return User.withUsername(account.getUsername())
+                .password(account.getPasswordHash())
+                .disabled(!account.getEnabled())
+                .authorities("LOCAL_USER")
+                .build();
     }
 
     @Transactional

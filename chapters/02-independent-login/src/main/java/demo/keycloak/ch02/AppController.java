@@ -1,10 +1,9 @@
 package demo.keycloak.ch02;
 
-import java.util.List;
-
 import demo.keycloak.ch02.BusinessStore.BusinessRecord;
 import demo.keycloak.ch02.DemoApplication.Settings;
 import demo.keycloak.ch02.Permissions.Access;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -13,6 +12,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.List;
 
 @Controller
 class AppController {
@@ -38,7 +39,8 @@ class AppController {
         View view = view(authentication);
         model.addAttribute("title", settings.title());
         model.addAttribute("view", view);
-        model.addAttribute("records", view.access().allows(Permissions.READ) ? records(view) : List.of());
+        model.addAttribute(
+                "records", view.access().allows(Permissions.READ) ? records(view) : List.of());
         return "home";
     }
 
@@ -66,11 +68,13 @@ class AppController {
     }
 
     @PostMapping("/records/{id}/approve")
-    String approve(@PathVariable long id, Authentication authentication, RedirectAttributes redirect) {
+    String approve(
+            @PathVariable long id, Authentication authentication, RedirectAttributes redirect) {
         View view = view(authentication);
-        boolean changed = business.approve(id, view.subject(), view.access().require(Permissions.APPROVE));
-        redirect.addFlashAttribute("recordNotice", changed
-                ? "单据 #" + id + " 已通过审核。" : "单据 #" + id + " 已审核，无需重复操作。");
+        boolean changed =
+                business.approve(id, view.subject(), view.access().require(Permissions.APPROVE));
+        redirect.addFlashAttribute(
+                "recordNotice", changed ? "单据 #" + id + " 已通过审核。" : "单据 #" + id + " 已审核，无需重复操作。");
         return "redirect:/#records";
     }
 
@@ -81,10 +85,26 @@ class AppController {
     private View view(Authentication authentication) {
         var account = business.requireEnabled(authentication.getName());
         var access = permissions.access(account.subject(), settings.appCode());
-        return new View(account.subject(), account.id(), account.username(), account.realName(),
-                null, null, 0, access, null);
+        return new View(
+                account.subject(),
+                account.id(),
+                account.username(),
+                account.realName(),
+                null,
+                null,
+                0,
+                access,
+                null);
     }
 
-    record View(String subject, long userId, String username, String realName, Object directory,
-                Object activeTenant, long orgId, Access access, Object keycloakOrganizations) {}
+    record View(
+            String subject,
+            long userId,
+            String username,
+            String realName,
+            Object directory,
+            Object activeTenant,
+            long orgId,
+            Access access,
+            Object keycloakOrganizations) {}
 }
