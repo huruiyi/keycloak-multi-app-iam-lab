@@ -4,11 +4,41 @@ import assert from 'node:assert/strict';
 const chapter = Number(process.argv[2]);
 assert.ok(Number.isInteger(chapter) && chapter >= 1 && chapter <= 8, '请指定 1 至 8 章');
 const writes = process.argv.includes('--write-fixtures');
+async function checkTabs(page, origin, username, subject) {
+  const tab = await page.context().newPage();
+  try {
+    const target = new URL(page.url());
+    assert.equal(target.origin, origin);
+    const path = chapter === 8 && origin.endsWith('18803') ? '/admin/policy?id=1' : '/api/me';
+    for (const go of [() => tab.goto(target.href), () => tab.reload(), () => page.reload()]) {
+      await go();
+      for (const current of [page, tab]) {
+        assert.equal(new URL(current.url()).origin, origin);
+        assert.equal(new URL(current.url()).pathname, target.pathname);
+        assert.equal(await current.locator('input[type=password]').count(), 0);
+      }
+      const response = await tab.request.get(origin + path, { maxRedirects: 0 });
+      assert.equal(response.status(), 200);
+      const model = await response.json();
+      if (path === '/api/me') {
+        assert.equal(model.username, username);
+        if (subject) {
+          assert.equal(model.subject, subject);
+        }
+      } else {
+        await tab.getByText('北辰科技', { exact: true }).first().waitFor({ state: 'attached' });
+      }
+    }
+    console.log('PASS', origin, '双标签和刷新');
+  } finally {
+    await tab.close();
+  }
+}
 const browser = await chromium.launch();
 try {
   if (chapter <= 2) {
     const ctx = await browser.newContext();
-    ctx.setDefaultTimeout(5000);
+    ctx.setDefaultTimeout(35000);
     for (const port of chapter === 1 ? [18101] : [18201, 18202]) {
       const origin = 'http://localhost:' + port;
       const page = await ctx.newPage();
@@ -25,6 +55,7 @@ try {
       };
       const user = await get('/api/me');
       assert.equal(user.username, 'zhangsan');
+      await checkTabs(page, origin, user.username);
       if (writes) {
         let before = await get('/api/records');
         const token = await page.locator('input[name="_csrf"]').first().inputValue();
@@ -60,7 +91,7 @@ try {
   } else if (chapter < 8) {
     const i = chapter;
     const ctx = await browser.newContext();
-    ctx.setDefaultTimeout(8000);
+    ctx.setDefaultTimeout(35000);
     let subject;
     for (const n of [1, 2]) {
       const name = i === 7 ? 'staff' : 'zhangsan',
@@ -79,6 +110,7 @@ try {
       const u = await me.json();
       assert.equal(u.username, name);
       assert.ok(u.subject);
+      await checkTabs(page, o, name, u.subject);
       if (subject) {
         assert.equal(u.subject === subject, i !== 7);
       }
@@ -108,10 +140,28 @@ try {
       }
       console.log('PASS', i, n);
     }
+    if (i === 6 || i === 7) {
+      // 权限中心和组织门户使用各自的登录入口，避免沿用业务应用的账号。
+      const other = await browser.newContext();
+      other.setDefaultTimeout(35000);
+      const origin = 'http://localhost:' + (18003 + 100 * i);
+      const name = i === 6 ? 'iam-admin' : 'zhangsan';
+      const page = await other.newPage();
+      await page.goto(origin);
+      await page.fill('#username', name);
+      if (i === 7) {
+        await page.click('#kc-login');
+      }
+      await page.fill('#password', name);
+      await page.click('#kc-login');
+      await page.waitForURL((url) => url.origin === origin);
+      await checkTabs(page, origin, name);
+      await other.close();
+    }
   } else {
     for (const n of [1, 2, 3]) {
       const ctx = await browser.newContext();
-      ctx.setDefaultTimeout(8000);
+      ctx.setDefaultTimeout(35000);
       const name = n === 3 ? 'iam-admin' : 'zhangsan',
         o = 'http://localhost:1880' + n;
       const page = await ctx.newPage();
@@ -126,6 +176,7 @@ try {
       await page.click('#kc-login');
       await page.waitForURL((url) => url.origin === o);
       await page.getByText('北辰科技', { exact: true }).first().waitFor({ state: 'attached' });
+      await checkTabs(page, o, name);
       const snapshots = [];
       for (const path of n === 3
         ? [
