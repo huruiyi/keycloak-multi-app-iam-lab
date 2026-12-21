@@ -3,6 +3,7 @@ package com.example.appa.model;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 @Data
@@ -10,9 +11,9 @@ import lombok.Data;
 public class User {
     @TableId(type = IdType.AUTO)
     private Long id;
+
     private String username;
-    @lombok.ToString.Exclude
-    private String password;
+    @lombok.ToString.Exclude private String password;
     private String email;
     private String keycloakUserId; // 关联的Keycloak用户ID
 }

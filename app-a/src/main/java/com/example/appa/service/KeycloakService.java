@@ -1,6 +1,7 @@
 package com.example.appa.service;
 
 import jakarta.ws.rs.core.Response;
+
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.KeycloakBuilder;
 import org.keycloak.representations.idm.CredentialRepresentation;
@@ -54,7 +55,7 @@ public class KeycloakService {
         user.setCredentials(Collections.singletonList(credential));
 
         try (Keycloak keycloak = getKeycloakInstance();
-             Response response = keycloak.realm(realm).users().create(user)) {
+                Response response = keycloak.realm(realm).users().create(user)) {
             if (response.getStatus() == 409) {
                 throw new org.springframework.dao.DuplicateKeyException("用户名或邮箱已存在");
             }

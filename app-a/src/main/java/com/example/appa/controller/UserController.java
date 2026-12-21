@@ -3,7 +3,9 @@ package com.example.appa.controller;
 import com.example.appa.dto.RegistrationRequest;
 import com.example.appa.service.KeycloakService;
 import com.example.appa.service.UserService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;

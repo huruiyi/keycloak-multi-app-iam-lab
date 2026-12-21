@@ -6,7 +6,9 @@ import com.example.appb.mapper.UserMapper;
 import com.example.appb.model.User;
 import com.example.appb.service.KeycloakService;
 import com.example.appb.service.UserService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,20 +27,25 @@ public class UserServiceImpl implements UserService {
         if (!request.valid()) {
             throw new IllegalArgumentException("注册信息无效");
         }
-        if (userMapper.exists(Wrappers.<User>lambdaQuery()
-                .eq(User::getUsername, request.username()).or().eq(User::getEmail, request.email()))) {
+        if (userMapper.exists(
+                Wrappers.<User>lambdaQuery()
+                        .eq(User::getUsername, request.username())
+                        .or()
+                        .eq(User::getEmail, request.email()))) {
             throw new DuplicateKeyException("用户已存在");
         }
         User user = new User();
         user.setUsername(request.username());
         user.setEmail(request.email());
         user.setPassword(passwordEncoder.encode(request.password()));
-        user.setKeycloakUserId(keycloakService.createKeycloakUser(
-                request.username(), request.email(), request.password()));
-        transactions.executeWithoutResult(status -> {
-            if (userMapper.insert(user) != 1) {
-                throw new IllegalStateException("用户关联失败");
-            }
-        });
+        user.setKeycloakUserId(
+                keycloakService.createKeycloakUser(
+                        request.username(), request.email(), request.password()));
+        transactions.executeWithoutResult(
+                status -> {
+                    if (userMapper.insert(user) != 1) {
+                        throw new IllegalStateException("用户关联失败");
+                    }
+                });
     }
 }

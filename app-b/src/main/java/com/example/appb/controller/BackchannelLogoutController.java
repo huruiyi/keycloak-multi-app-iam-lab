@@ -1,7 +1,9 @@
 package com.example.appb.controller;
 
 import com.example.appb.service.LogoutService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;

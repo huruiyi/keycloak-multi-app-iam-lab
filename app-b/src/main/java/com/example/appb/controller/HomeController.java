@@ -1,5 +1,8 @@
 package com.example.appb.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
+
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
@@ -8,12 +11,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.http.ResponseEntity;
-import jakarta.servlet.http.HttpServletRequest;
+
+import java.time.Instant;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Date;
-import java.time.Instant;
 
 @Controller
 public class HomeController {
@@ -32,7 +34,8 @@ public class HomeController {
     }
 
     @GetMapping("/home")
-    public String home(@AuthenticationPrincipal OidcUser user, Model model, HttpServletRequest request) {
+    public String home(
+            @AuthenticationPrincipal OidcUser user, Model model, HttpServletRequest request) {
         long timestamp = System.currentTimeMillis();
         String sessionId = "已隐藏";
 
@@ -41,7 +44,8 @@ public class HomeController {
         debugInfo.put("timestamp", new Date(timestamp));
         debugInfo.put("sessionId", sessionId);
         debugInfo.put("sessionCreationTime", new Date(request.getSession().getCreationTime()));
-        debugInfo.put("sessionLastAccessTime", new Date(request.getSession().getLastAccessedTime()));
+        debugInfo.put(
+                "sessionLastAccessTime", new Date(request.getSession().getLastAccessedTime()));
         debugInfo.put("sessionIsNew", request.getSession().isNew());
         debugInfo.put("authenticated", user != null);
 
@@ -88,14 +92,18 @@ public class HomeController {
     @GetMapping("/api/session/status")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> sessionStatus(
-            @AuthenticationPrincipal OidcUser user,
-            HttpServletRequest request) {
+            @AuthenticationPrincipal OidcUser user, HttpServletRequest request) {
         Map<String, Object> status = new HashMap<>();
 
         status.put("authenticated", user != null);
         status.put("sessionId", "已隐藏");
-        status.put("sessionCreationTime", new Date(request.getSession().getCreationTime()));
-        status.put("sessionLastAccessTime", new Date(request.getSession().getLastAccessedTime()));
+        var session = request.getSession(false);
+        status.put(
+                "sessionCreationTime",
+                session == null ? null : new Date(session.getCreationTime()));
+        status.put(
+                "sessionLastAccessTime",
+                session == null ? null : new Date(session.getLastAccessedTime()));
         status.put("timestamp", System.currentTimeMillis());
 
         if (user != null) {
@@ -103,14 +111,15 @@ public class HomeController {
             status.put("userId", user.getSubject());
         }
 
-        return ResponseEntity.ok(status);
+        return ResponseEntity.ok()
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(status);
     }
 
     @GetMapping("/api/cross-app/auth-check")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> crossAppAuthCheck(
-            @AuthenticationPrincipal OidcUser user,
-            HttpServletRequest request) {
+            @AuthenticationPrincipal OidcUser user, HttpServletRequest request) {
         Map<String, Object> status = new HashMap<>();
 
         status.put("authenticated", user != null);
