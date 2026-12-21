@@ -1,12 +1,23 @@
 package demo.keycloak.ch08;
 
 import org.apache.ibatis.annotations.Mapper;
-import java.util.*;
+
+import java.util.List;
+import java.util.Optional;
 
 @Mapper
 interface AuthorizationMapper {
-    record RuleRow(String code, String name, String module, String moduleCode, String folder, String action,
-                   String scope, Integer customOrg, String amount, String source) {}
+    record RuleRow(
+            String code,
+            String name,
+            String module,
+            String moduleCode,
+            String folder,
+            String action,
+            String scope,
+            Integer customOrg,
+            String amount,
+            String source) {}
 
     List<AuthorizationMapper.RuleRow> rules(int t, String s, String app);
 

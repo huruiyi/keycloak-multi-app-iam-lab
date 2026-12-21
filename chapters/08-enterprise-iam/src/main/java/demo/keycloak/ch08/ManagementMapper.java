@@ -1,7 +1,10 @@
 package demo.keycloak.ch08;
 
 import org.apache.ibatis.annotations.Mapper;
-import java.util.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 @Mapper
 interface ManagementMapper {
@@ -67,7 +70,8 @@ interface ManagementMapper {
 
     int incrementRevision();
 
-    int audit(long revision, String actor, Integer tenant, String app, String action, String detail);
+    int audit(
+            long revision, String actor, Integer tenant, String app, String action, String detail);
 
     Optional<String> target(boolean post, String key, int t);
 
@@ -77,5 +81,13 @@ interface ManagementMapper {
 
     int insertMenu(int module, String name, String folder, String code, int sort, boolean enabled);
 
-    int updateMenu(int module, String name, String folder, int sort, boolean enabled, int id, String code, String app);
+    int updateMenu(
+            int module,
+            String name,
+            String folder,
+            int sort,
+            boolean enabled,
+            int id,
+            String code,
+            String app);
 }

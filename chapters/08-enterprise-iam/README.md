@@ -171,3 +171,7 @@ ERP 的 680 个菜单和 OA 的 320 个菜单在北辰科技、海岳集团、�
 ## 持久层与回归
 
 ERP 与 OA 的单据修改在版本、租户、资源、原状态、组织和所有者均匹配时才生效。权限中心通过独立的授权、管理、策略 Mapper 处理授权查询、版本锁与审计。MyBatis-Plus 自定义 SQL 位于 src/main/resources/mapper。执行 mvn clean test 和 mvn clean package，再启动本章并按上表验证。
+
+## 错误响应复测
+
+在本章运行 `mvn clean test`。`ErrorContractTest` 模拟上游返回 502，验证响应保留状态码并隐藏内部地址。`MapperTest` 加载本章的 Mapper XML，核对接口和语句映射。业务应用会核对权限决策中的应用和指定租户，拒绝使用不匹配的授权。

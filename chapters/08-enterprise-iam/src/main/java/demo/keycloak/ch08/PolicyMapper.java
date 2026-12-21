@@ -1,7 +1,9 @@
 package demo.keycloak.ch08;
 
 import org.apache.ibatis.annotations.Mapper;
-import java.util.*;
+
+import java.util.List;
+import java.util.Optional;
 
 @Mapper
 interface PolicyMapper {
