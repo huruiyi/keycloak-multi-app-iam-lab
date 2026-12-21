@@ -37,7 +37,9 @@ if (membership) {
   linkOptions(tenant, organization);
   target.addEventListener('change', () => (organization.value = ''));
   membership.addEventListener('submit', (event) => {
-    if ((event.submitter as HTMLButtonElement)?.value !== 'false' || organization.value !== '0') return;
+    if ((event.submitter as HTMLButtonElement)?.value !== 'false' || organization.value !== '0') {
+      return;
+    }
     event.preventDefault();
     const dialog = document.querySelector<HTMLDialogElement>('#remove-tenant');
     const form = dialog.querySelector('form');
@@ -130,7 +132,9 @@ for (const form of managementForms) {
       const user = users.find((item) => item.dataset.subject === (event.target as HTMLSelectElement).value);
       if (user?.hidden) {
         search.value = '';
-        for (const item of users) item.hidden = false;
+        for (const item of users) {
+          item.hidden = false;
+        }
       }
       selectUser(user);
     } else {
@@ -260,18 +264,24 @@ function restoreSelection(reload = false) {
   const subject = saved?.subject || document.querySelector('main').dataset.selected;
   const user = users.find((item) => item.dataset.subject === subject);
   selectUser(user || users[0]);
-  if (!saved || !user) return;
+  if (!saved || !user) {
+    return;
+  }
 
   // 按表单顺序先恢复父项、重建候选列表，再恢复仍属于该范围的子项。
   for (const form of managementForms) {
     const values = saved[form.parentElement.id];
-    if (!values || values.target !== subject) continue;
+    if (!values || values.target !== subject) {
+      continue;
+    }
     for (const select of form.querySelectorAll('select')) {
       // 前进和后退可以还原完整表单，刷新后必须重新选择角色或操作范围。
       const reset = reload && (select.name === 'role' || select.name === 'organization');
       select.value = reset ? '' : values[select.name];
       select.dispatchEvent(new Event('change'));
-      if (select.disabled || !select.value) break;
+      if (select.disabled || !select.value) {
+        break;
+      }
     }
     updateActions(form);
   }
@@ -283,7 +293,9 @@ restoreSelection(reloading);
 rememberSelection();
 window.addEventListener('pagehide', rememberSelection);
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) restoreSelection();
+  if (event.persisted) {
+    restoreSelection();
+  }
 });
 showView();
 window.addEventListener('hashchange', () => {

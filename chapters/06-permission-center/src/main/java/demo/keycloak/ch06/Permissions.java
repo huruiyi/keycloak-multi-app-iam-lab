@@ -7,9 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Profile("center")
@@ -47,7 +45,7 @@ class Permissions {
     boolean change(String subject, long tenantId, String app, String role, boolean grant) {
         // 旧数据中可能有已失去全部权限的角色，仍允许管理员撤销已有分配。
         if (grant && catalog(app).stream().noneMatch(entry -> entry.code().equals(role))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "该角色不存在或在所选应用中没有权限");
+            throw new BusinessException(BusinessException.Kind.INVALID, "该角色不存在或在所选应用中没有权限");
         }
         return (grant ? mapper.grant(subject, tenantId, app, role) : mapper.revoke(subject, tenantId, app, role)) > 0;
     }
@@ -80,7 +78,7 @@ class Permissions {
         Scope require(String permission) {
             Scope scope = permissions.get(permission);
             if (scope == null) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "当前角色没有该权限");
+                throw new BusinessException(BusinessException.Kind.DENIED, "当前角色没有该权限");
             }
             return scope;
         }

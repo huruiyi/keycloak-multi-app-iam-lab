@@ -13,12 +13,12 @@ const $$ = (q: string, root: ParentNode = document) => Array.from(root.querySele
 const app = document.body.dataset.app;
 const workspace = $('#main'),
   dialog = $('#dialog');
-const e = (v) =>
+const e = (v: unknown) =>
   String(v ?? '').replace(
     /[&<>"']/g,
-    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
+    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!,
   );
-const paths = {
+const paths: Record<string, string> = {
   wallet:
     'M20 8V5a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h15V8H5a2 2 0 0 1-2-2 M21 12h-5a2 2 0 0 0 0 4h5z',
   stamp: 'M4 20h16M4 17v-2a2 2 0 0 1 2-2h4c0-4-2-4-2-7a4 4 0 0 1 8 0c0 3-2 3-2 7h4a2 2 0 0 1 2 2v2z',
@@ -53,18 +53,18 @@ const paths = {
   reset: 'M4 11a8 8 0 1 1 1 6 M4 4v7h6',
   key: 'M14 3a6 6 0 1 1-3 11L4 21H2v-5l6-6a6 6 0 0 1 6-7M16 7h.1',
 };
-const icon = (name) =>
+const icon = (name: string) =>
   `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
-const btn = (id, text, symbol = '', cl = '') =>
+const btn = (id: string, text: unknown, symbol = '', cl = '') =>
   `<button type="button" class="${cl}" data-cmd="${id}">${symbol ? icon(symbol) : ''}${text}</button>`;
 const opt = (val: unknown, text: unknown, active?: unknown) =>
   `<option value="${e(val)}" ${String(val) === String(active) ? 'selected' : ''}>${e(text)}</option>`;
 const opts = (arr: { id: unknown; name: string }[], id?: unknown) =>
   arr.map((x) => opt(x.id, x.name, id)).join('');
-const empty = (msg) => `<div class="empty">${e(msg)}</div>`;
-const searchBox = (id, placeholder, value = '') =>
+const empty = (msg: unknown) => `<div class="empty">${e(msg)}</div>`;
+const searchBox = (id: string, placeholder: string, value = '') =>
   `<label class="search">${icon('search')}<input type="search" aria-label="${placeholder}" id="${id}" placeholder="${placeholder}" value="${e(value)}"></label>`;
-const scopes = {
+const scopes: Record<string, string> = {
   OWN: '仅本人',
   DEPT: '本部门',
   TREE: '本部门及下级',
@@ -72,7 +72,7 @@ const scopes = {
   CUSTOM: '指定部门',
 };
 const fieldModes = { HIDDEN: '隐藏金额', VIEW: '金额只读', EDIT: '金额可编辑' };
-const scopeName = (v) => scopes[v?.split(':')[0]] ?? '未授权';
+const scopeName = (v: string) => scopes[v?.split(':')[0]] ?? '未授权';
 const actionNames = {
   read: '查看',
   create: '新增',
@@ -93,8 +93,11 @@ for (const button of $$('button[type=submit]', logoutForm)) {
 }
 // 保留提交按钮的 scope 值，避免禁用按钮后浏览器漏传退出范围。
 logoutForm.addEventListener('submit', (event) => {
-  if (logoutForm.ariaBusy === 'true') event.preventDefault();
-  else logoutForm.ariaBusy = 'true';
+  if (logoutForm.ariaBusy === 'true') {
+    event.preventDefault();
+  } else {
+    logoutForm.ariaBusy = 'true';
+  }
 });
 window.addEventListener('pageshow', () => logoutForm.removeAttribute('aria-busy'));
 $('#links').innerHTML =
@@ -110,8 +113,8 @@ $('#links').innerHTML =
         `<a href="http://localhost:${port}/" target="_blank" rel="noopener">${name}${icon('link')}</a>`,
     )
     .join('');
-let timer;
-function toast(message, error = false) {
+let timer: number;
+function toast(message: string, error = false) {
   clearTimeout(timer);
   const box = $('#toast');
   box.textContent = message;
@@ -130,7 +133,9 @@ async function api(url: string, body?: unknown, method = body === undefined ? 'G
     redirect: 'manual',
   });
   if (r.type === 'opaqueredirect' || r.status === 401) {
-    if (dialog.open) dialog.close();
+    if (dialog.open) {
+      dialog.close();
+    }
     showFailure(Error('登录已过期，请刷新后重新登录。'));
     throw Error('登录已过期，请刷新后重新登录。');
   }
@@ -149,14 +154,17 @@ async function api(url: string, body?: unknown, method = body === undefined ? 'G
   }
   return raw ? JSON.parse(raw) : null;
 }
-function issue(err) {
-  const reason = err.message || String(err);
-  if (dialog.open) $('#alert').textContent = reason;
-  else toast(reason, true);
+function issue(err: unknown) {
+  const reason = err instanceof Error ? err.message : String(err);
+  if (dialog.open) {
+    $('#alert').textContent = reason;
+  } else {
+    toast(reason, true);
+  }
 }
-function showFailure(err) {
+function showFailure(err: unknown) {
   workspace.innerHTML = `<article class="message"><img src="/mark.svg" width="42" alt=""><h2>暂时无法打开</h2>
-        <p>${e(err.message)}</p><button onclick="location.reload()">重新加载</button>
+        <p>${e(err instanceof Error ? err.message : String(err))}</p><button onclick="location.reload()">重新加载</button>
         <button class="primary" onclick="document.getElementById('logout').click()">退出登录</button></article>`;
 }
 function modal(
@@ -174,23 +182,29 @@ function modal(
   $$('[data-cmd=cancel]', dialog).forEach((b) => (b.onclick = () => dialog.close()));
   $('form', dialog).onsubmit = async (event) => {
     event.preventDefault();
-    if (!submit) return;
+    if (!submit) {
+      return;
+    }
     const b = $('[type=submit]', dialog);
     b.disabled = true;
     try {
       const done = await submit(
         Object.fromEntries(new FormData(event.target as HTMLFormElement)) as Record<string, string>,
       );
-      if (done !== false) dialog.close();
+      if (done !== false) {
+        dialog.close();
+      }
     } catch (err) {
       issue(err);
     } finally {
       b.disabled = false;
     }
   };
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    dialog.showModal();
+  }
 }
-function download(name, data) {
+function download(name: string, data: unknown) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
@@ -201,7 +215,9 @@ function download(name, data) {
 function commands(root: HTMLElement | Document, handler: (cmd: string, button: Control) => unknown) {
   root.addEventListener('click', async (event) => {
     const b = (event.target as Element).closest<Control>('[data-cmd]');
-    if (!b || b.disabled || !root.contains(b)) return;
+    if (!b?.dataset.cmd || b.disabled || !root.contains(b)) {
+      return;
+    }
     try {
       await handler(b.dataset.cmd, b);
     } catch (err) {

@@ -3,8 +3,6 @@ package demo.keycloak.ch08;
 import java.time.*;
 import java.time.format.DateTimeParseException;
 import java.util.*;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 record BusinessLayout(String titleLabel, String amountLabel, String example, String kind, List<Field> fields) {
@@ -74,7 +72,7 @@ record BusinessLayout(String titleLabel, String amountLabel, String example, Str
             throw invalid("结束日期或时间不能早于开始日期或时间。");
     }
 
-    private static ResponseStatusException invalid(String message) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST,message);
+    private static BusinessException invalid(String message) {
+        return new BusinessException(BusinessException.Kind.INVALID,message);
     }
 }

@@ -7,9 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class Permissions {
@@ -56,7 +54,7 @@ class Permissions {
 
     boolean change(String subject, String app, String role, boolean grant) {
         if (catalog(app).stream().noneMatch(entry -> entry.code().equals(role))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "所选应用没有该角色");
+            throw new BusinessException(BusinessException.Kind.INVALID, "所选应用没有该角色");
         }
         return (grant ? mapper.grant(subject, app, role) : mapper.revoke(subject, app, role)) > 0;
     }
@@ -75,7 +73,7 @@ class Permissions {
         Scope require(String permission) {
             Scope scope = permissions.get(permission);
             if (scope == null) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "当前角色没有该权限");
+                throw new BusinessException(BusinessException.Kind.DENIED, "当前角色没有该权限");
             }
             return scope;
         }

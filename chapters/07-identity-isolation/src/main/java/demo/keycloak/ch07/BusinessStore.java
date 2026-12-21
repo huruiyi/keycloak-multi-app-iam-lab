@@ -1,9 +1,7 @@
 package demo.keycloak.ch07;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class BusinessStore {
@@ -22,7 +20,7 @@ class BusinessStore {
         return java.util.Optional.ofNullable(accounts.selectOne(Wrappers.<AccountEntity>lambdaQuery()
                         .eq(AccountEntity::getSubject, subject)
                         .eq(AccountEntity::getEnabled, true))).map(Account::from)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "应用账号未开通或已停用"));
+                .orElseThrow(() -> new BusinessException(BusinessException.Kind.DENIED, "应用账号未开通或已停用"));
     }
 
     record Account(long id, String subject, String username, String realName, boolean enabled) {

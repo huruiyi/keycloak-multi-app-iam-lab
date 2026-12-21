@@ -7,10 +7,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 @org.springframework.stereotype.Service
@@ -33,7 +31,7 @@ class AuthorizationCenter {
 
     Decision decide(String subject, String app, Integer selected) {
         var member = db.member(subject, selected==null ? 0 : selected).orElseThrow(() ->
-                    new ResponseStatusException(HttpStatus.FORBIDDEN,"当前用户不属于该租户"));
+                    new BusinessException(BusinessException.Kind.DENIED,"当前用户不属于该租户"));
         // 数据库中的版本随授权事务一起提交。Redis 不可用时仍从当前数据库计算。
         String key = "iam08:" + member.revision + ":" + app + ":" + member.tenant + ":" + subject;
         try {

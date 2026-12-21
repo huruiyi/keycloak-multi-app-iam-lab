@@ -5,14 +5,12 @@ import java.util.Map;
 
 import demo.keycloak.ch06.DemoApplication.Settings;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
-import org.springframework.web.server.ResponseStatusException;
 
 @Component
 @Profile("center")
@@ -34,13 +32,13 @@ class KeycloakAdmin {
                             "email", email, "enabled", false))
                     .retrieve().toBodilessEntity().getHeaders().getLocation();
             if (location == null) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Keycloak 未返回用户标识");
+                throw new BusinessException(BusinessException.Kind.UPSTREAM, "Keycloak 未返回用户标识");
             }
             String path = location.getPath();
             return path.substring(path.lastIndexOf('/') + 1);
         } catch (RestClientResponseException error) {
             if (error.getStatusCode().value() == 409) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Keycloak 用户名或邮箱已存在");
+                throw new BusinessException(BusinessException.Kind.CONFLICT, "Keycloak 用户名或邮箱已存在");
             }
             throw failed(error);
         } catch (RestClientException error) {
@@ -91,12 +89,12 @@ class KeycloakAdmin {
                 .headers(headers -> headers.setBasicAuth("lifecycle-admin", settings.adminSecret()))
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form).retrieve().body(Map.class);
         if (response == null || !(response.get("access_token") instanceof String accessToken)) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Keycloak 管理凭据请求失败");
+            throw new BusinessException(BusinessException.Kind.UPSTREAM, "Keycloak 管理凭据请求失败");
         }
         return accessToken;
     }
 
-    private ResponseStatusException failed(RestClientException error) {
-        return new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Keycloak 管理操作失败，请重试", error);
+    private BusinessException failed(RestClientException error) {
+        return new BusinessException(BusinessException.Kind.UPSTREAM, "Keycloak 管理操作失败，请重试", error);
     }
 }

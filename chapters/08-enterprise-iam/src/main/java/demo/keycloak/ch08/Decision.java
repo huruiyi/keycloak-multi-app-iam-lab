@@ -2,8 +2,6 @@ package demo.keycloak.ch08;
 
 import java.util.List;
 import java.util.Map;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 record Decision(String subject, String username, String name, String app, int tenant, int org,
                 List<Choice> tenants, List<Choice> departments, List<Integer> subtree,
@@ -39,7 +37,7 @@ record Decision(String subject, String username, String name, String app, int te
 
     void require(String menu, String action) {
         if (!rules.containsKey(menu + ":" + action)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"没有此操作权限，请联系管理员。");
+            throw new BusinessException(BusinessException.Kind.DENIED,"没有此操作权限，请联系管理员。");
         }
     }
 }

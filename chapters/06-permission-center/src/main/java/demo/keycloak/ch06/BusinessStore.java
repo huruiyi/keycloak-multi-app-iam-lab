@@ -4,9 +4,7 @@ import java.util.List;
 
 import demo.keycloak.ch06.Permissions.Scope;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Profile("!center")
@@ -30,7 +28,7 @@ class BusinessStore {
         // 只在相同授权范围内判断重复审核，其他单据仍按不存在处理。
         boolean approved = records.approved(id, tenant, organization, memberOrgs.isEmpty() ? List.of(-1L) : memberOrgs, subject, scope.name());
         if (!approved) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "业务单据不存在或不在授权数据范围内");
+            throw new BusinessException(BusinessException.Kind.MISSING, "业务单据不存在或不在授权数据范围内");
         }
         return false;
     }

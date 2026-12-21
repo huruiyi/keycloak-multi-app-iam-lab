@@ -39,7 +39,9 @@ try {
         let records = await get('/api/records');
         assert.equal(records.length, before.length + 1);
         let id = records.find((r) => !before.some((b) => b.id === r.id)).id;
-        for (let i = 0; i < 2; i++) assert.equal(await post('/records/' + id + '/approve'), 302);
+        for (let i = 0; i < 2; i++) {
+          assert.equal(await post('/records/' + id + '/approve'), 302);
+        }
         assert.equal((await get('/api/records')).find((r) => r.id === id).status, 'APPROVED');
       }
       assert.equal(
@@ -77,7 +79,9 @@ try {
       const u = await me.json();
       assert.equal(u.username, name);
       assert.ok(u.subject);
-      if (subject) assert.equal(u.subject === subject, i !== 7);
+      if (subject) {
+        assert.equal(u.subject === subject, i !== 7);
+      }
       subject = u.subject;
       if (i >= 4 && i <= 6) {
         if (i >= 5) {
@@ -112,8 +116,9 @@ try {
         o = 'http://localhost:1880' + n;
       const page = await ctx.newPage();
       page.on('response', (res) => {
-        if (res.url().startsWith(o + '/api/') || res.url().startsWith(o + '/admin/'))
+        if (res.url().startsWith(o + '/api/') || res.url().startsWith(o + '/admin/')) {
           console.log(res.status(), res.url().slice(o.length));
+        }
       });
       await page.goto(o);
       await page.fill('#username', name);
@@ -142,7 +147,9 @@ try {
         assert.ok(json);
       }
 
-      if (!writes || n === 2) continue;
+      if (!writes || n === 2) {
+        continue;
+      }
       const headers = {
         'X-CSRF-TOKEN': await page.locator('meta[name=csrf]').getAttribute('content'),
       };

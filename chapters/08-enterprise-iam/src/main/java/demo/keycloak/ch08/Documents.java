@@ -6,10 +6,8 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @org.springframework.stereotype.Service
 @Profile("!center")
@@ -27,7 +25,7 @@ class Documents {
 
     private BusinessLayout layout(String code,String action) {
         var layout=BusinessLayout.load(db,json,code);
-        if (!layout.supports(action)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"此列表不支持该操作。");
+        if (!layout.supports(action)) throw new BusinessException(BusinessException.Kind.DENIED,"此列表不支持该操作。");
         return layout;
     }
 
@@ -44,7 +42,7 @@ class Documents {
 
     private Decision authorize(Authentication auth,HttpSession session,int tenant,String code,String action) {
         var d=me(auth,session);
-        if(d.tenant()!=tenant) throw new ResponseStatusException(HttpStatus.CONFLICT,"租户已切换，请刷新页面。");
+        if(d.tenant()!=tenant) throw new BusinessException(BusinessException.Kind.CONFLICT,"租户已切换，请刷新页面。");
         d.require(code,"read");
         d.require(code,action);
         return d;
@@ -103,7 +101,7 @@ class Documents {
     private String validate(BusinessLayout layout,Input data) {
         if (data==null || data.title==null || data.title.isBlank() || data.title.length()>120 ||
                 (data.amount!=null && (layout.amountLabel()==null || data.amount.signum()<0 || data.amount.scale()>2 || data.amount.precision()>15))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"请核对名称及金额字段。");
+            throw new BusinessException(BusinessException.Kind.INVALID,"请核对名称及金额字段。");
         }
         return json.writeValueAsString(layout.validate(data.details));
     }
@@ -115,7 +113,7 @@ class Documents {
     @Transactional
     void batch(Authentication auth,HttpSession session,String code,int tenant, List<Input> rows) {
         var d=authorize(auth,session,tenant,code,"import");
-        if(rows.isEmpty() || rows.size()>200) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"每次导入 1 到 200 条。");
+        if(rows.isEmpty() || rows.size()>200) throw new BusinessException(BusinessException.Kind.INVALID,"每次导入 1 到 200 条。");
         var template=layout(code,"import");
         for (var row:rows) insert(d,template,code,"import",row);
     }
@@ -158,10 +156,10 @@ class Documents {
         if (changed != 1) throw stale();
     }
 
-    private static ResponseStatusException stale(){
-        return new ResponseStatusException(HttpStatus.CONFLICT,"记录已变化，请刷新页面后核对。");
+    private static BusinessException stale(){
+        return new BusinessException(BusinessException.Kind.CONFLICT,"记录已变化，请刷新页面后核对。");
     }
-    private static ResponseStatusException denied(){
-        return new ResponseStatusException(HttpStatus.FORBIDDEN,"当前账号没有该数据或字段的操作权限。");
+    private static BusinessException denied(){
+        return new BusinessException(BusinessException.Kind.DENIED,"当前账号没有该数据或字段的操作权限。");
     }
 }

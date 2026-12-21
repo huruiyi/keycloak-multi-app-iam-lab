@@ -35,8 +35,11 @@ class MapperTest {
         org.mockito.Mockito.when(mapper.approved(1L, "owner", "OWN")).thenReturn(true);
         assertTrue(store.approve(1L, "owner", scope));
         assertFalse(store.approve(1L, "owner", scope));
-        var denied = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+        var denied = assertThrows(BusinessException.class,
                 () -> store.approve(1L, "other", scope));
-        assertEquals(404, denied.getStatusCode().value());
+        assertEquals(BusinessException.Kind.MISSING, denied.kind);
+        var errors = new RequestErrors();
+        assertEquals(404, errors.businessJson(denied).getStatusCode().value());
+        assertEquals(404, errors.businessPage(denied, null).getStatus().value());
     }
 }

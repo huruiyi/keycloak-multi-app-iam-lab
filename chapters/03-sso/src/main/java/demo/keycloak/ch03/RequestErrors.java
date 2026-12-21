@@ -1,5 +1,6 @@
 package demo.keycloak.ch03;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -11,6 +12,24 @@ import org.springframework.web.servlet.ModelAndView;
 
 @ControllerAdvice
 class RequestErrors {
+    static ResponseStatusException response(BusinessException error) {
+        var status = switch (error.kind) {
+            case DENIED -> HttpStatus.FORBIDDEN;
+            case MISSING -> HttpStatus.NOT_FOUND;
+        };
+        return new ResponseStatusException(status, error.getMessage(), error);
+    }
+
+    @ExceptionHandler(value = BusinessException.class, produces = "text/html")
+    ModelAndView businessPage(BusinessException error, Authentication authentication) {
+        return html(response(error), authentication);
+    }
+
+    @ExceptionHandler(value = BusinessException.class, produces = "application/json")
+    ResponseEntity<ProblemDetail> businessJson(BusinessException error) {
+        return json(response(error));
+    }
+
     @ExceptionHandler(value = ResponseStatusException.class, produces = "text/html")
     ModelAndView html(ResponseStatusException error, Authentication authentication) {
         var view = new ModelAndView("request-error");

@@ -3,10 +3,8 @@ package demo.keycloak.ch08;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @org.springframework.stereotype.Service
 @Profile("center")
@@ -23,7 +21,7 @@ class Management {
 
     private String admin(Authentication auth) {
         return db.admin(auth.getName()).orElseThrow(()->
-                new ResponseStatusException(HttpStatus.FORBIDDEN,"仅权限管理员可使用此工作台，请切换为 iam-admin。"));
+                new BusinessException(BusinessException.Kind.DENIED,"仅权限管理员可使用此工作台，请切换为 iam-admin。"));
     }
 
     @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
@@ -79,7 +77,7 @@ class Management {
         String actor=admin(auth);
         check(c.op!=null && ("erp".equals(c.app)||"oa".equals(c.app)) && c.tenant>0 && c.tenant<=3);
         long current=db.lockRevision();
-        if (c.revision!=current) throw new ResponseStatusException(HttpStatus.CONFLICT,
+        if (c.revision!=current) throw new BusinessException(BusinessException.Kind.CONFLICT,
             "其他页面已更新配置，请刷新后核对变更。");
         boolean global=false;
         String action;
@@ -129,7 +127,7 @@ class Management {
                 global=true;
                 result=saveMenus(c);
             }
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"未知操作");
+            default -> throw new BusinessException(BusinessException.Kind.INVALID,"未知操作");
         }
         db.incrementRevision();
         db.audit(current+1,actor,global ? null : c.tenant,c.app,action,result.detail);
@@ -182,7 +180,7 @@ class Management {
 
     static boolean valid(String s) {return s!=null && !s.isBlank() && s.length()<=48;}
     static void check(boolean condition) { if(!condition) throw invalid(); }
-    static ResponseStatusException invalid(){
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST,"配置项无效，请核对租户、应用和授权范围。");
+    static BusinessException invalid(){
+        return new BusinessException(BusinessException.Kind.INVALID,"配置项无效，请核对租户、应用和授权范围。");
     }
 }

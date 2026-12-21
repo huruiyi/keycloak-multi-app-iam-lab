@@ -70,8 +70,9 @@ function nav() {
         selected.setAttribute('aria-current', 'page');
         if (!term) {
             const bottom = selected.getBoundingClientRect().bottom - tree.getBoundingClientRect().bottom;
-            if (bottom > 0)
+            if (bottom > 0) {
                 tree.scrollTop += bottom + 8;
+            }
         }
     }
 }
@@ -97,8 +98,9 @@ function header() {
                 .join('');
 }
 async function load(tenant, code) {
-    if (loading)
+    if (loading) {
         return;
+    }
     loading = true;
     workspace.setAttribute('aria-busy', 'true');
     try {
@@ -116,8 +118,9 @@ async function load(tenant, code) {
             return;
         }
         data = await api(docUrl());
-        if (data.revision !== current.revision)
+        if (data.revision !== current.revision) {
             throw Error('授权配置刚刚更新，请重新加载。');
+        }
         workspace.innerHTML = `<div class="headline"><div><h1>${e(resource.name)}</h1><span class="tag">${kindLabel[data.template.kind]}</span><span class="version">V${data.revision}</span></div>
             <div>${btn('explain', '我的权限', 'key')}${btn('reload', '刷新', 'reset')}${data.operations.create != null ? btn('create', '新增' + e(resource.name), 'plus', 'primary') : ''}</div></div>
             <section class="panel context"><span class="avatar">${e(current.name.slice(0, 1))}</span><strong>${e(current.name)}</strong>
@@ -133,12 +136,13 @@ async function load(tenant, code) {
             page = 0;
             table();
         };
-        if ($('#status'))
+        if ($('#status')) {
             $('#status').onchange = (ev) => {
                 state = ev.target.value;
                 page = 0;
                 table();
             };
+        }
         table();
     }
     catch (err) {
@@ -152,10 +156,12 @@ async function load(tenant, code) {
 const workflow = () => data.template.kind === 'workflow';
 const kindLabel = { workflow: '审批业务', register: '业务台账', report: '查询报表' };
 function supports(action) {
-    if (['read', 'export'].includes(action))
+    if (['read', 'export'].includes(action)) {
         return true;
-    if (['approve', 'reject'].includes(action))
+    }
+    if (['approve', 'reject'].includes(action)) {
         return workflow();
+    }
     return data.template.kind !== 'report';
 }
 function filterField() {
@@ -169,21 +175,24 @@ function filterValue(row) {
 }
 function filterSelect() {
     const f = filterField();
-    if (!workflow() && !f)
+    if (!workflow() && !f) {
         return '';
+    }
     const label = workflow() ? '审批状态' : f.label;
     const values = workflow()
         ? Object.keys(statuses)
         : [...new Set(data.rows.map(filterValue).filter(Boolean))].sort();
-    if (!values.includes(state))
+    if (!values.includes(state)) {
         state = '';
+    }
     return (`<select aria-label="${e(label)}" id="status">${opt('', '全部' + label, state)}` +
         values.map((v) => opt(v, workflow() ? statuses[String(v)] : v, state)).join('') +
         '</select>');
 }
 function cell(f, value) {
-    if (!value)
+    if (!value) {
         return '—';
+    }
     if (f.type === 'choice' && f.key !== 'unit') {
         const tone = ['已签离', '已结束', '已完成', '启用', '合格', '已交付'].includes(value)
             ? 'green'
@@ -192,8 +201,9 @@ function cell(f, value) {
                 : '';
         return `<span class="tag ${tone}">${e(value)}</span>`;
     }
-    if (f.type === 'datetime-local')
+    if (f.type === 'datetime-local') {
         return e(value.replace('T', ' '));
+    }
     return e(value);
 }
 const currency = (d) => (d.amount == null ? '••••' : number.format(d.amount));
@@ -247,11 +257,13 @@ function table() {
 function showDetails(doc) {
     const { titleLabel, fields, amountLabel } = data.template;
     const entries = [[titleLabel, e(doc.title)], ...fields.map((f) => [f.label, cell(f, doc.details[f.key])])];
-    if (amountLabel)
+    if (amountLabel) {
         entries.push([amountLabel, currency(doc)]);
+    }
     entries.push(['所属部门', e(orgName(doc.org))], ['创建人', e(doc.author)]);
-    if (workflow())
+    if (workflow()) {
         entries.push(['审批状态', statuses[doc.status]], ['审核人', e(doc.reviewer || '—')]);
+    }
     modal(resource.name + ' · #' + doc.id, `<dl class="record-info">${entries
         .map(([key, val]) => `<dt>${e(key)}</dt><dd>${val}</dd>`)
         .join('')}</dl>`);
@@ -279,8 +291,9 @@ async function submit(path, body, method, doc) {
 }
 function editor(f, value) {
     const name = 'field_' + f.key;
-    if (f.type === 'choice')
+    if (f.type === 'choice') {
         return `<select required name="${name}">${opt('', '请选择', value)}${f.options.map((v) => opt(v, v, value)).join('')}</select>`;
+    }
     const numeric = ['integer', 'percent'].includes(f.type);
     const limits = numeric
         ? `min="${f.key === 'qty' ? 1 : 0}" max="${f.type === 'percent' ? 100 : 999999999}" step="1"`
@@ -330,8 +343,9 @@ function importRows() {
             .split(/\r?\n/)
             .map((line, i) => {
             const values = line.split(line.includes('\t') ? '\t' : ',').map((s) => s.trim());
-            if (values.length !== labels.length || (money && !/^\d+(\.\d{1,2})?$/.test(values.at(-1))))
+            if (values.length !== labels.length || (money && !/^\d+(\.\d{1,2})?$/.test(values.at(-1)))) {
                 throw Error('请核对第 ' + (i + 1) + ' 行的列数和金额。');
+            }
             return {
                 title: values[0],
                 amount: money ? Number(values.at(-1)) : null,
@@ -356,8 +370,9 @@ async function exportRows() {
 }
 commands(document, async (cmd) => {
     const [op, id] = cmd.split('|');
-    if (op === 'reload')
+    if (op === 'reload') {
         return load();
+    }
     if (op === 'doc') {
         page = 0;
         navTerm = term = state = '';
@@ -367,25 +382,34 @@ commands(document, async (cmd) => {
         page += op === 'next' ? 1 : -1;
         return table();
     }
-    if (op === 'explain')
+    if (op === 'explain') {
         return explain();
-    if (['create', 'export', 'import'].includes(op) && data?.operations?.[op] == null)
+    }
+    if (['create', 'export', 'import'].includes(op) && data?.operations?.[op] == null) {
         return;
-    if (op === 'create')
+    }
+    if (op === 'create') {
         return edit();
-    if (op === 'export')
+    }
+    if (op === 'export') {
         return exportRows();
-    if (op === 'import')
+    }
+    if (op === 'import') {
         return importRows();
+    }
     const doc = data?.rows.find((d) => d.id === +id);
-    if (!doc)
+    if (!doc) {
         return;
-    if (op === 'detail')
+    }
+    if (op === 'detail') {
         return showDetails(doc);
-    if (!doc.actions.includes(op))
+    }
+    if (!doc.actions.includes(op)) {
         return;
-    if (op === 'update')
+    }
+    if (op === 'update') {
         return edit(doc);
+    }
     const title = op === 'approve' ? '通过审核' : actionNames[op];
     modal(title, `<p>确定对 #${doc.id} ${e(doc.title)} 执行「${title}」吗？</p>`, () => submit('/' + doc.id + (op === 'delete' ? '' : '/' + op), undefined, op === 'delete' ? 'DELETE' : 'POST', doc), title);
 });

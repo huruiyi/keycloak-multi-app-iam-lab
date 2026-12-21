@@ -5,9 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @org.springframework.context.annotation.Profile("center")
@@ -21,7 +19,7 @@ class Directory {
 
     Profile activeProfile(String subject) {
         return mapper.profile(subject)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "业务账号未开通或已停用"));
+                .orElseThrow(() -> new BusinessException(BusinessException.Kind.DENIED, "业务账号未开通或已停用"));
     }
 
     UserContext context(String subject) {
@@ -59,7 +57,7 @@ class Directory {
         Tenant requireTenant(long tenantId) {
             Tenant tenant = tenant(tenantId);
             if (tenant == null) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "没有该租户的访问权限");
+                throw new BusinessException(BusinessException.Kind.DENIED, "没有该租户的访问权限");
             }
             return tenant;
         }

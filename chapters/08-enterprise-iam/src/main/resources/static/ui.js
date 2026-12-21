@@ -73,10 +73,12 @@ for (const button of $$('button[type=submit]', logoutForm)) {
 }
 // 保留提交按钮的 scope 值，避免禁用按钮后浏览器漏传退出范围。
 logoutForm.addEventListener('submit', (event) => {
-    if (logoutForm.ariaBusy === 'true')
+    if (logoutForm.ariaBusy === 'true') {
         event.preventDefault();
-    else
+    }
+    else {
         logoutForm.ariaBusy = 'true';
+    }
 });
 window.addEventListener('pageshow', () => logoutForm.removeAttribute('aria-busy'));
 $('#links').innerHTML =
@@ -109,8 +111,9 @@ async function api(url, body, method = body === undefined ? 'GET' : 'POST') {
         redirect: 'manual',
     });
     if (r.type === 'opaqueredirect' || r.status === 401) {
-        if (dialog.open)
+        if (dialog.open) {
             dialog.close();
+        }
         showFailure(Error('登录已过期，请刷新后重新登录。'));
         throw Error('登录已过期，请刷新后重新登录。');
     }
@@ -129,15 +132,17 @@ async function api(url, body, method = body === undefined ? 'GET' : 'POST') {
     return raw ? JSON.parse(raw) : null;
 }
 function issue(err) {
-    const reason = err.message || String(err);
-    if (dialog.open)
+    const reason = err instanceof Error ? err.message : String(err);
+    if (dialog.open) {
         $('#alert').textContent = reason;
-    else
+    }
+    else {
         toast(reason, true);
+    }
 }
 function showFailure(err) {
     workspace.innerHTML = `<article class="message"><img src="/mark.svg" width="42" alt=""><h2>暂时无法打开</h2>
-        <p>${e(err.message)}</p><button onclick="location.reload()">重新加载</button>
+        <p>${e(err instanceof Error ? err.message : String(err))}</p><button onclick="location.reload()">重新加载</button>
         <button class="primary" onclick="document.getElementById('logout').click()">退出登录</button></article>`;
 }
 function modal(title, content, submit, ok = '确认', wide = false) {
@@ -149,14 +154,16 @@ function modal(title, content, submit, ok = '确认', wide = false) {
     $$('[data-cmd=cancel]', dialog).forEach((b) => (b.onclick = () => dialog.close()));
     $('form', dialog).onsubmit = async (event) => {
         event.preventDefault();
-        if (!submit)
+        if (!submit) {
             return;
+        }
         const b = $('[type=submit]', dialog);
         b.disabled = true;
         try {
             const done = await submit(Object.fromEntries(new FormData(event.target)));
-            if (done !== false)
+            if (done !== false) {
                 dialog.close();
+            }
         }
         catch (err) {
             issue(err);
@@ -165,8 +172,9 @@ function modal(title, content, submit, ok = '确认', wide = false) {
             b.disabled = false;
         }
     };
-    if (!dialog.open)
+    if (!dialog.open) {
         dialog.showModal();
+    }
 }
 function download(name, data) {
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
@@ -179,8 +187,9 @@ function download(name, data) {
 function commands(root, handler) {
     root.addEventListener('click', async (event) => {
         const b = event.target.closest('[data-cmd]');
-        if (!b || b.disabled || !root.contains(b))
+        if (!b?.dataset.cmd || b.disabled || !root.contains(b)) {
             return;
+        }
         try {
             await handler(b.dataset.cmd, b);
         }

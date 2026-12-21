@@ -3,9 +3,7 @@ package demo.keycloak.ch03;
 import java.util.List;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class BusinessStore {
@@ -24,7 +22,7 @@ class BusinessStore {
         return java.util.Optional.ofNullable(accounts.selectOne(Wrappers.<AccountEntity>lambdaQuery()
                         .eq(AccountEntity::getSubject, subject)
                         .eq(AccountEntity::getEnabled, true))).map(Account::from)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "应用账号未开通或已停用"));
+                .orElseThrow(() -> new BusinessException(BusinessException.Kind.DENIED, "应用账号未开通或已停用"));
     }
 
     List<Account> accounts() {
@@ -36,7 +34,7 @@ class BusinessStore {
         int changed = accounts.update(Wrappers.<AccountEntity>lambdaUpdate()
                 .eq(AccountEntity::getSubject, subject).set(AccountEntity::getEnabled, enabled));
         if (changed == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "应用账号不存在");
+            throw new BusinessException(BusinessException.Kind.MISSING, "应用账号不存在");
         }
     }
 

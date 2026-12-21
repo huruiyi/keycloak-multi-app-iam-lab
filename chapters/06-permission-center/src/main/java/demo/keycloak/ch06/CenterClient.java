@@ -4,7 +4,6 @@ import demo.keycloak.ch06.DemoApplication.Settings;
 import demo.keycloak.ch06.Directory.UserContext;
 import demo.keycloak.ch06.Permissions.Access;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
@@ -13,7 +12,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
-import org.springframework.web.server.ResponseStatusException;
 
 @Component
 @Profile("!center")
@@ -30,7 +28,7 @@ class CenterClient {
         var authorized = authorizedClients.authorize(OAuth2AuthorizeRequest.withClientRegistrationId("keycloak")
                 .principal(authentication).build());
         if (authorized == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "需要重新登录");
+            throw new BusinessException(BusinessException.Kind.LOGIN_REQUIRED, "需要重新登录");
         }
         try {
             return client.get().uri(builder -> {
@@ -44,11 +42,11 @@ class CenterClient {
                     .retrieve().body(Decision.class);
         } catch (RestClientResponseException error) {
             if (error.getStatusCode().value() == 403) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "用户中心拒绝访问");
+                throw new BusinessException(BusinessException.Kind.DENIED, "用户中心拒绝访问");
             }
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "权限中心未返回有效决策", error);
+            throw new BusinessException(BusinessException.Kind.UPSTREAM, "权限中心未返回有效决策", error);
         } catch (RestClientException error) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "权限中心暂时无法访问", error);
+            throw new BusinessException(BusinessException.Kind.UPSTREAM, "权限中心暂时无法访问", error);
         }
     }
 

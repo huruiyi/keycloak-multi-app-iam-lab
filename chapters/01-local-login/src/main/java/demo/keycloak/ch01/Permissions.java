@@ -6,9 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class Permissions {
@@ -54,7 +52,7 @@ class Permissions {
         Scope require(String permission) {
             Scope scope = permissions.get(permission);
             if (scope == null) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "当前角色没有该权限");
+                throw new BusinessException(BusinessException.Kind.DENIED, "当前角色没有该权限");
             }
             return scope;
         }

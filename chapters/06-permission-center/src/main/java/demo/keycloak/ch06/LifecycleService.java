@@ -7,9 +7,7 @@ import java.util.stream.Collectors;
 
 import demo.keycloak.ch06.Directory.Profile;
 import demo.keycloak.ch06.Permissions.Scope;
-import org.springframework.http.HttpStatus;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.server.ResponseStatusException;
 
 @org.springframework.stereotype.Service
 @org.springframework.context.annotation.Profile("center")
@@ -84,7 +82,7 @@ class LifecycleService {
     synchronized void setStatus(String actor, String target, String action) {
         requireAdmin(actor);
         if (!Set.of("ACTIVE", "DISABLED", "RETIRED").contains(action)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "无效的账号状态");
+            throw new BusinessException(BusinessException.Kind.INVALID, "无效的账号状态");
         }
         Profile profile = managed(target, action.equals("RETIRED"));
         boolean enable = action.equals("ACTIVE");
@@ -109,7 +107,7 @@ class LifecycleService {
         requireAdmin(actor);
         managed(target, false);
         if (password.isBlank() || password.length() > 100) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "临时密码不能为空，最多 100 个字符");
+            throw new BusinessException(BusinessException.Kind.INVALID, "临时密码不能为空，最多 100 个字符");
         }
         keycloak.resetPassword(target, password);
         audit(actor, target, "RESET_PASSWORD", "");
@@ -126,11 +124,11 @@ class LifecycleService {
         requireAdmin(actor);
         Profile profile = managed(target, false);
         if (!grant && organization == 0 && !confirmed) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请先确认移除整个租户");
+            throw new BusinessException(BusinessException.Kind.INVALID, "请先确认移除整个租户");
         }
         boolean exists = mapper.organizationExists(tenant, organization);
         if (!exists) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "租户或组织不存在");
+            throw new BusinessException(BusinessException.Kind.INVALID, "租户或组织不存在");
         }
         boolean changed = transaction.execute(status -> {
             int affected = 0;
@@ -161,7 +159,7 @@ class LifecycleService {
         requireAdmin(actor);
         Profile profile = managed(target, false);
         if ((!app.equals("app-a") && !app.equals("app-b")) || !mapper.isMember(profile.id(), tenant)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "用户须属于该租户，应用须为 App A 或 App B");
+            throw new BusinessException(BusinessException.Kind.INVALID, "用户须属于该租户，应用须为 App A 或 App B");
         }
         boolean changed = transaction.execute(status -> {
             boolean updated = permissions.change(target, tenant, app, role, grant);
@@ -179,15 +177,15 @@ class LifecycleService {
 
     private void requireAdmin(String subject) {
         if (!directory.activeProfile(subject).administrator()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "需要用户中心管理员权限");
+            throw new BusinessException(BusinessException.Kind.DENIED, "需要用户中心管理员权限");
         }
     }
 
     private Profile managed(String subject, boolean allowRetired) {
         var profile = mapper.profile(subject)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在"));
+                .orElseThrow(() -> new BusinessException(BusinessException.Kind.MISSING, "用户不存在"));
         if (profile.administrator() || (!allowRetired && profile.status().equals("RETIRED"))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "无法通过此操作管理该账号");
+            throw new BusinessException(BusinessException.Kind.DENIED, "无法通过此操作管理该账号");
         }
         return profile;
     }
@@ -195,7 +193,7 @@ class LifecycleService {
     private String required(String value) {
         String text = value.trim();
         if (text.isEmpty() || text.length() > 254) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "字段须为 1 到 254 个字符");
+            throw new BusinessException(BusinessException.Kind.INVALID, "字段须为 1 到 254 个字符");
         }
         return text;
     }

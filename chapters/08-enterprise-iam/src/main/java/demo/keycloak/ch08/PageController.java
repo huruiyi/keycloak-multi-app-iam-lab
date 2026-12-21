@@ -64,6 +64,22 @@ class PageController {
 
 @RestControllerAdvice
 class Errors {
+    static ResponseStatusException response(BusinessException error) {
+        var status = switch (error.kind) {
+            case DENIED -> HttpStatus.FORBIDDEN;
+            case INVALID -> HttpStatus.BAD_REQUEST;
+            case LOGIN_REQUIRED -> HttpStatus.UNAUTHORIZED;
+            case UPSTREAM -> HttpStatus.BAD_GATEWAY;
+            case CONFLICT -> HttpStatus.CONFLICT;
+        };
+        return new ResponseStatusException(status, error.getMessage(), error);
+    }
+
+    @ExceptionHandler(BusinessException.class)
+    org.springframework.http.ResponseEntity<?> business(BusinessException error) {
+        return status(response(error));
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     org.springframework.http.ResponseEntity<?> status(ResponseStatusException e) {
         return org.springframework.http.ResponseEntity.status(e.getStatusCode())
