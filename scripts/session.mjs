@@ -35,12 +35,22 @@ try {
     /权限/,
   );
   assert.equal(await page.innerText('#main'), '订单');
+  status = 502;
+  await assert.rejects(
+    page.evaluate(() => api('/api')),
+    /服务暂时不可用/,
+  );
   status = 401;
   await assert.rejects(
     page.evaluate(() => api('/api')),
     /登录已过期/,
   );
   assert.match(await page.innerText('#main'), /登录已过期/);
+  status = 200;
+  await assert.rejects(
+    page.evaluate(() => api('/api')),
+    /登录已过期/,
+  );
 } finally {
   await browser.close();
 }

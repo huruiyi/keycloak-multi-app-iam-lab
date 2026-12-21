@@ -121,8 +121,14 @@ function toast(message: string, error = false) {
   box.className = error ? 'error' : 'success';
   timer = setTimeout(() => (box.className = ''), 4200);
 }
+let sessionEnded = false;
 async function api(url: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') {
+  const expired = '登录已过期，请刷新后重新登录。';
+  if (sessionEnded) {
+    throw Error(expired);
+  }
   const r = await fetch(url, {
+    signal: AbortSignal.timeout(15000),
     method,
     headers: {
       Accept: 'application/json',
@@ -136,10 +142,17 @@ async function api(url: string, body?: unknown, method = body === undefined ? 'G
     if (dialog.open) {
       dialog.close();
     }
-    showFailure(Error('登录已过期，请刷新后重新登录。'));
-    throw Error('登录已过期，请刷新后重新登录。');
+    sessionEnded = true;
+    showFailure(Error(expired));
+    throw Error(expired);
   }
   const raw = await r.text();
+  if (sessionEnded) {
+    throw Error(expired);
+  }
+  if (r.status >= 500) {
+    throw Error('服务暂时不可用，请稍后重试。');
+  }
   if (!r.ok) {
     let reason;
     try {
