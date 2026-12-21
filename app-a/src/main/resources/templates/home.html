@@ -35,7 +35,7 @@
 	</script>
 </head>
 <body>
-<nav class="navbar" sec:authorize="isAuthenticated()">
+<nav class="navbar" th:if="${username != null}">
 	<div class="container">
 		<div class="nav-left">
 			<span class="logo">🚀 <th:block th:text="${app}"></th:block></span>
@@ -53,7 +53,7 @@
 	</div>
 </nav>
 
-<div class="container" sec:authorize="isAuthenticated()">
+<div class="container" th:if="${username != null}">
 	<div class="welcome-card">
 		<p>🎉 登录成功！您已成功通过 Keycloak 单点登录系统认证。</p>
 	</div>

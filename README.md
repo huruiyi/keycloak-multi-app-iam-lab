@@ -8,13 +8,13 @@
 
 ## 项目特性
 
-✅ **单点登录（SSO）** - 一次登录，多应用访问  
-✅ **单点登出（SLO）** - 一处登出，全局退出  
-✅ **Backchannel Logout** - 服务器端登出通知  
-✅ **会话管理** - 自动会话注册和失效处理  
-✅ **调试信息** - 详细的认证状态显示  
-✅ **响应式 UI** - 现代化的用户界面  
-✅ **AI 辅助开发** - 完整的代码注释和文档  
+✅ **单点登录（SSO）** - 一次登录，多应用访问
+✅ **单点登出（SLO）** - 一处登出，全局退出
+✅ **Backchannel Logout** - 服务器端登出通知
+✅ **会话管理** - 自动会话注册和失效处理
+✅ **调试信息** - 详细的认证状态显示
+✅ **响应式 UI** - 现代化的用户界面
+✅ **AI 辅助开发** - 完整的代码注释和文档
 
 ## 关于本项目
 
@@ -43,8 +43,8 @@
 
 ## 技术栈
 
-- **Spring Boot**: 3.2.0
-- **Java**: 17
+- **Spring Boot**: 4.2.0
+- **Java**: 21
 - **Spring Security**: OAuth 2.0 / OpenID Connect
 - **Thymeleaf**: 模板引擎
 - **Keycloak**: 26.5.2 (身份认证服务器)
@@ -92,7 +92,7 @@ sso-demo/
 
 ### 前置要求
 
-1. **JDK 17+**
+1. **JDK 21**
 2. **Maven 3.6+**
 3. **Keycloak 26.5.2** (运行在 http://localhost:8080)
 4. 管理员权限（用于修改 hosts 文件）
@@ -237,12 +237,12 @@ spring:
 `OAuth2LoginSuccessHandler.java` - 登录成功时注册会话到 SessionRegistry:
 ```java
 @Override
-public void onAuthenticationSuccess(HttpServletRequest request, 
+public void onAuthenticationSuccess(HttpServletRequest request,
                                     HttpServletResponse response,
                                     Authentication authentication) {
     OidcUser oidcUser = (OidcUser) authentication.getPrincipal();
     String userId = oidcUser.getSubject();
-    
+
     // 注册会话，使用 Keycloak 用户 ID 作为 principal
     sessionRegistry.registerNewSession(request.getSession().getId(), userId);
 }
@@ -253,9 +253,9 @@ public void onAuthenticationSuccess(HttpServletRequest request,
 `LogoutTokenJwtDecoder.java` - 支持解码 Keycloak 的 `logout+jwt` 类型 token:
 ```java
 private void customizeJwtProcessor(JWTProcessor<SecurityContext> jwtProcessor) {
-    DefaultJWTProcessor<SecurityContext> processor = 
+    DefaultJWTProcessor<SecurityContext> processor =
         (DefaultJWTProcessor<SecurityContext>) jwtProcessor;
-    
+
     // 允许 JWT 和 logout+jwt 类型
     processor.setJWSTypeVerifier(new DefaultJOSEObjectTypeVerifier<>(
         new JOSEObjectType("JWT"),
@@ -271,20 +271,20 @@ private void customizeJwtProcessor(JWTProcessor<SecurityContext> jwtProcessor) {
 @PostMapping("/logout/connect/back-channel/keycloak")
 public ResponseEntity<String> backchannelLogout(
         @RequestParam(value = "logout_token", required = false) String logoutToken) {
-    
+
     // 1. 解码 logout token
     Jwt jwt = jwtDecoder.decode(logoutToken);
     String userId = jwt.getSubject();
-    
+
     // 2. 从 SessionRegistry 获取该用户的所有会话
-    List<SessionInformation> sessions = 
+    List<SessionInformation> sessions =
         sessionRegistry.getAllSessions(userId, false);
-    
+
     // 3. 使所有会话失效
     for (SessionInformation session : sessions) {
         session.expireNow();
     }
-    
+
     return ResponseEntity.ok("Logout successful");
 }
 ```
@@ -434,7 +434,7 @@ logging:
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
-    
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) {
         http
@@ -456,7 +456,7 @@ public class SecurityConfig {
                 .expiredUrl("/")  // 会话过期跳转
             );
     }
-    
+
     // 4. 配置 JwtDecoder 支持 logout+jwt
     @Bean
     public JwtDecoder jwtDecoder() {
@@ -688,7 +688,7 @@ App B 使会话失效
 @RestController
 @RequestMapping("/api")
 public class ApiController {
-    
+
     @GetMapping("/user")
     public Map<String, Object> getUserInfo(@AuthenticationPrincipal OidcUser user) {
         // 返回用户信息
