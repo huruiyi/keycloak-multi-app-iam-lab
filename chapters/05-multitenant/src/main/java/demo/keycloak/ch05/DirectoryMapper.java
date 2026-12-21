@@ -9,6 +9,12 @@ interface DirectoryMapper {
 
     List<Directory.Member> members(long tenant);
 
-    record Membership(long id, String tenantCode, String tenantName, Long orgId, Long parentId,
-                      String orgName, String orgType) {}
+    record Membership(
+            long id,
+            String tenantCode,
+            String tenantName,
+            Long orgId,
+            Long parentId,
+            String orgName,
+            String orgType) {}
 }

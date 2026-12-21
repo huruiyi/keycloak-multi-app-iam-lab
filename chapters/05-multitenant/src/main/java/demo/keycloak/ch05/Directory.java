@@ -1,11 +1,11 @@
 package demo.keycloak.ch05;
 
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.ArrayList;
-
-import org.springframework.stereotype.Service;
 
 @Service
 class Directory {
@@ -17,7 +17,8 @@ class Directory {
 
     Profile activeProfile(String subject) {
         return mapper.profile(subject)
-                .orElseThrow(() -> new BusinessException(BusinessException.Kind.DENIED, "业务账号未开通或已停用"));
+                .orElseThrow(
+                        () -> new BusinessException(BusinessException.Kind.DENIED, "业务账号未开通或已停用"));
     }
 
     UserContext context(String subject) {
@@ -27,14 +28,14 @@ class Directory {
             long tenantId = row.id();
             Tenant tenant = tenants.get(tenantId);
             if (tenant == null) {
-                tenant = new Tenant(tenantId, row.tenantCode(), row.tenantName(),
-                        new ArrayList<>());
+                tenant =
+                        new Tenant(tenantId, row.tenantCode(), row.tenantName(), new ArrayList<>());
                 tenants.put(tenantId, tenant);
             }
             Long orgId = row.orgId();
             if (orgId != null) {
-                tenant.organizations().add(new Organization(orgId, row.parentId(),
-                        row.orgName(), row.orgType()));
+                tenant.organizations()
+                        .add(new Organization(orgId, row.parentId(), row.orgName(), row.orgType()));
             }
         }
         return new UserContext(profile, List.copyOf(tenants.values()));
@@ -50,8 +51,15 @@ class Directory {
 
     record Member(String subject, String username) {}
 
-    record Profile(long id, String keycloakUserId, String username, String realName, String email,
-                   String phone, String status, boolean administrator) {}
+    record Profile(
+            long id,
+            String keycloakUserId,
+            String username,
+            String realName,
+            String email,
+            String phone,
+            String status,
+            boolean administrator) {}
 
     record Organization(long id, Long parentId, String name, String type) {}
 
@@ -59,7 +67,10 @@ class Directory {
 
     record UserContext(Profile profile, List<Tenant> tenants) {
         Tenant tenant(long tenantId) {
-            return tenants.stream().filter(tenant -> tenant.id() == tenantId).findFirst().orElse(null);
+            return tenants.stream()
+                    .filter(tenant -> tenant.id() == tenantId)
+                    .findFirst()
+                    .orElse(null);
         }
 
         Tenant requireTenant(long tenantId) {

@@ -1,13 +1,13 @@
 package demo.keycloak.ch05;
 
+import org.springframework.stereotype.Service;
+
 import java.util.ArrayList;
-import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-import org.springframework.stereotype.Service;
 
 @Service
 class Permissions {
@@ -30,8 +30,11 @@ class Permissions {
             String permission = row.permissionCode();
             if (permission != null) {
                 var scope = Scope.valueOf(row.dataScope());
-                permissions.merge(permission, scope, (previous, current) ->
-                        previous.compareTo(current) >= 0 ? previous : current);
+                permissions.merge(
+                        permission,
+                        scope,
+                        (previous, current) ->
+                                previous.compareTo(current) >= 0 ? previous : current);
             }
             if (row.href() != null) {
                 menus.add(new Menu(permission, row.label(), row.href()));
@@ -43,7 +46,8 @@ class Permissions {
     Map<String, List<Role>> assignedRoles(String app, long tenantId) {
         Map<String, List<Role>> roles = new LinkedHashMap<>();
         for (var row : mapper.assignedRoles(app, tenantId)) {
-            roles.computeIfAbsent(row.subject(), key -> new ArrayList<>()).add(new Role(row.code(), row.name()));
+            roles.computeIfAbsent(row.subject(), key -> new ArrayList<>())
+                    .add(new Role(row.code(), row.name()));
         }
         return roles;
     }
@@ -56,10 +60,17 @@ class Permissions {
         if (catalog(app).stream().noneMatch(entry -> entry.code().equals(role))) {
             throw new BusinessException(BusinessException.Kind.INVALID, "所选应用没有该角色");
         }
-        return (grant ? mapper.grant(subject, tenantId, app, role) : mapper.revoke(subject, tenantId, app, role)) > 0;
+        return (grant
+                        ? mapper.grant(subject, tenantId, app, role)
+                        : mapper.revoke(subject, tenantId, app, role))
+                > 0;
     }
 
-    enum Scope { OWN, ORGANIZATION, TENANT }
+    enum Scope {
+        OWN,
+        ORGANIZATION,
+        TENANT
+    }
 
     record Role(String code, String name) {}
 
