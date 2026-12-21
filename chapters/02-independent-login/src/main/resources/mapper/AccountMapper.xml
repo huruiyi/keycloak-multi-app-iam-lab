@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="demo.keycloak.ch02.AccountMapper">
+    <insert id="seed">
+        insert into sys_user (subject, username, real_name, password_hash)
+        values (#{user}, #{user}, #{user}, #{hash}) on conflict (subject) do nothing
+    </insert>
+
+    <insert id="seedRole">
+        insert into sys_user_role (subject, tenant_id, app_code, role_code)
+        values (#{user}, 0, #{app}, 'manager') on conflict do nothing
+    </insert>
+</mapper>
