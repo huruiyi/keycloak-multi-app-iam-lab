@@ -349,6 +349,116 @@ class RegistrationIsolatedTest {
         assertFalse(kc.get(id).enabled());assertEquals(1,locals());
     }
 
+
+    @Test void realInitialJournalCommitAckLossDoesNotDispatch() throws Exception {
+        var ds=new DriverManagerDataSource("jdbc:postgresql://fault-proxy:5432/registration_lab?currentSchema="+schema+
+                "&sslmode=disable&gssEncMode=disable","reglab","reglab-only-password");
+        var proxied=makeStore(ds); var kc=remote(); String u=username();
+        long hits=control("hits","commit"); control("arm","commit");
+        var c=new RegistrationCoordinator(proxied,kc,OWNER,true);
+        assertThrows(RegistrationFailure.class,()->c.register(u,email(u),PW,HASH));
+        assertEquals(hits+1,control("hits","commit"));
+        assertEquals("RESERVED",state()); assertTrue(kc.findExact(u).isEmpty()); assertEquals(0,locals());
+        c.reconcile(jdbc.queryForObject("SELECT attempt_id FROM registration_attempt",UUID.class));
+        assertEquals("COMPENSATED",state()); assertTrue(kc.findExact(u).isEmpty());
+    }
+
+    @Test void externalAdminEnableBeforeCompensationIsPreserved() {
+        var kc=remote(); String u=username();
+        jdbc.execute("ALTER TABLE users ADD CONSTRAINT fail_insert CHECK (false)");
+        var fault=new FaultRemote(kc) {
+            @Override public String createDisabled(Attempt a,String pw) {
+                String id=super.createDisabled(a,pw);
+                kc.enable(id); // concurrent external writer at the create/insert boundary
+                return id;
+            }
+        };
+        var c=new RegistrationCoordinator(store,fault,OWNER);
+        assertThrows(RegistrationFailure.class,()->c.register(u,email(u),PW,HASH));
+        assertEquals("REVIEW_REQUIRED",state()); assertEquals(0,locals());
+        var user=kc.findExact(u).get(0);
+        assertTrue(user.enabled()); assertNotNull(kc.get(user.id()));
+    }
+
+    @Test void realLateCreateAfterReviewRemainsReadOnly() {
+        var kc=remote(); String u=username();
+        var a=new Attempt(UUID.randomUUID(),UUID.randomUUID(),OWNER,kc.target(),u,email(u),State.RESERVED,null,0,null);
+        store.begin(a);
+        store.locked(a.id(),tx->tx.move(State.CREATING,null,0,null,0));
+        var c=coordinator(kc);
+        for(int i=0;i<6;i++) c.reconcile(a.id());
+        assertEquals("REVIEW_REQUIRED",state());
+        // Deliberately simulate arrival of the already-dispatched POST after review.
+        String id=kc.createDisabled(a,PW);
+        assertEquals("OWNED_DISABLED_UNLINKED",c.inspectReview(a.id()));
+        assertEquals("REVIEW_REQUIRED",state()); assertFalse(kc.get(id).enabled());
+        assertEquals(id,store.find(a.id()).remoteId()); assertEquals(0,locals());
+        assertTrue(jdbc.queryForObject("SELECT count(*) FROM registration_review_event",Long.class)>0);
+    }
+
+    @Test void crossSchemaConflictThenRecoveryAndFreshRegistration() throws Exception {
+        String second=schema+"_peer";
+        var root=new JdbcTemplate(admin);root.execute("CREATE SCHEMA "+second);
+        try {
+            var ds=new DriverManagerDataSource(PG+"?currentSchema="+second,"reglab","reglab-only-password");
+            new ResourceDatabasePopulator(new FileSystemResource("../infrastructure/postgres/create-db2-users-table.sql")).execute(ds);
+            var peer=makeStore(ds);var peerJdbc=new JdbcTemplate(ds);
+            var kc=remote();String u=username();
+            jdbc.execute("ALTER TABLE users ADD CONSTRAINT fail_insert CHECK (false)");
+            var created=new java.util.concurrent.CountDownLatch(1);
+            var release=new java.util.concurrent.CountDownLatch(1);
+            var idRef=new java.util.concurrent.atomic.AtomicReference<String>();
+            var fault=new FaultRemote(kc) {
+                @Override public String createDisabled(Attempt a,String password) {
+                    String id=super.createDisabled(a,password);idRef.set(id);created.countDown();
+                    try {
+                        if(!release.await(30,java.util.concurrent.TimeUnit.SECONDS))
+                            throw new IllegalStateException("peer did not complete");
+                    } catch(InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();throw new IllegalStateException(interrupted);
+                    }
+                    return id;
+                }
+            };
+            var competing=new RegistrationCoordinator(peer,kc,"app-a",true);
+            var executor=java.util.concurrent.Executors.newSingleThreadExecutor();
+            String original;
+            try {
+                var failing=executor.submit(()->assertThrows(RegistrationFailure.class,
+                        ()->coordinator(fault).register(u,email(u),PW,HASH)));
+                assertTrue(created.await(30,java.util.concurrent.TimeUnit.SECONDS));
+                original=idRef.get();var before=kc.get(original);
+                assertFalse(before.enabled());
+                assertThrows(Conflict.class,()->competing.register(u,email(u),PW+"-peer",HASH));
+                assertEquals(before,kc.get(original));
+                assertEquals(0L,peerJdbc.queryForObject("SELECT count(*) FROM users",Long.class));
+                release.countDown();failing.get(90,java.util.concurrent.TimeUnit.SECONDS);
+                assertEquals("COMPENSATED",state());assertNull(kc.get(original));
+            } finally { release.countDown();executor.shutdownNow(); }
+            String winner=competing.register(u,email(u),PW+"-peer",HASH);
+            assertNotEquals(original,winner);assertTrue(kc.get(winner).enabled());
+            assertEquals(winner,peerJdbc.queryForObject("SELECT keycloak_user_id FROM users",String.class));
+            assertEquals(0,locals());
+        } finally { root.execute("DROP SCHEMA "+second+" CASCADE"); }
+    }
+
+    @Test void externalCrossSchemaLinkNeverDeletedInDefaultMode() throws Exception {
+        String second=schema+"_peer";
+        var root=new JdbcTemplate(admin);root.execute("CREATE SCHEMA "+second);
+        try {
+            var ds=new DriverManagerDataSource(PG+"?currentSchema="+second,"reglab","reglab-only-password");
+            new ResourceDatabasePopulator(new FileSystemResource("../infrastructure/postgres/create-db2-users-table.sql")).execute(ds);
+            var peerJdbc=new JdbcTemplate(ds);var kc=remote();String u=username();
+            var a=new Attempt(UUID.randomUUID(),UUID.randomUUID(),OWNER,kc.target(),u,email(u),State.RESERVED,null,0,null);
+            store.begin(a);store.locked(a.id(),tx->tx.move(State.CREATING,null,0,null,0));
+            String id=kc.createDisabled(a,PW);
+            peerJdbc.update("INSERT INTO users(username,email,password,keycloak_user_id) VALUES (?,?,?,?)",u,email(u),HASH,id);
+            new RegistrationCoordinator(store,kc,OWNER).reconcile(a.id());
+            assertEquals("REVIEW_REQUIRED",state());assertNotNull(kc.get(id));assertFalse(kc.get(id).enabled());
+            assertEquals(id,peerJdbc.queryForObject("SELECT keycloak_user_id FROM users",String.class));
+        } finally { root.execute("DROP SCHEMA "+second+" CASCADE"); }
+    }
+
     @Test void realProcessExitAfterRemoteCreate() throws Exception { crash("after-create"); }
     @Test void realProcessExitAfterLocalCommit() throws Exception { crash("after-commit"); }
     private void crash(String checkpoint) throws Exception {

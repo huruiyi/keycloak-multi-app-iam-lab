@@ -6,7 +6,9 @@
   "loginWithEmailAllowed": true,
   "editUsernameAllowed": false,
   "sslRequired": "none",
-  "attributes": {"userProfileEnabled": "true"},
+  "attributes": {
+    "userProfileEnabled": "true"
+  },
   "clients": [
     {
       "clientId": "reg-login",
@@ -21,7 +23,14 @@
       "publicClient": false,
       "secret": "lab-app-only-secret",
       "standardFlowEnabled": true,
-      "redirectUris": ["http://app-a:8080/login/oauth2/code/keycloak"]
+      "redirectUris": [
+        "http://app-a:8080/login/oauth2/code/keycloak"
+      ],
+      "attributes": {
+        "backchannel.logout.url": "http://app-a:8080/logout/connect/back-channel/keycloak",
+        "backchannel.logout.session.required": "true",
+        "post.logout.redirect.uris": "http://app-a:8080/logout-success"
+      }
     },
     {
       "clientId": "app-b",
@@ -29,7 +38,14 @@
       "publicClient": false,
       "secret": "lab-app-only-secret",
       "standardFlowEnabled": true,
-      "redirectUris": ["http://app-b:8080/login/oauth2/code/keycloak"]
+      "redirectUris": [
+        "http://app-b:8080/login/oauth2/code/keycloak"
+      ],
+      "attributes": {
+        "backchannel.logout.url": "http://app-b:8080/logout/connect/back-channel/keycloak",
+        "backchannel.logout.session.required": "true",
+        "post.logout.redirect.uris": "http://app-b:8080/logout-success"
+      }
     }
   ]
 }

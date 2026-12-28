@@ -81,3 +81,8 @@ target
 .DS_Store
 
 node_modules/
+
+# Isolated registration lab evidence (may contain synthetic identifiers/logs)
+/registration-lab-evidence/
+/registration-matrix-evidence/
+__pycache__/

@@ -17,9 +17,12 @@ services:
       - ../postgres:/lab-schema:ro
     networks: [lab]
   keycloak:
-    image: quay.io/keycloak/keycloak:23.0.0
-    command: ["start-dev", "--import-realm", "--features=declarative-user-profile"]
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_LAB_VERSION:-23.0.0}
+    command: ["start-dev", "--import-realm"]
     environment:
+      KC_FEATURES: ${KEYCLOAK_LAB_FEATURES-declarative-user-profile}
+      KC_BOOTSTRAP_ADMIN_USERNAME: regadmin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: regadmin-only-password
       KEYCLOAK_ADMIN: regadmin
       KEYCLOAK_ADMIN_PASSWORD: regadmin-only-password
       KC_DB: postgres
@@ -79,7 +82,9 @@ services:
     working_dir: /lab
     volumes:
       - ./verify.py:/lab/verify.py:ro
-      - ../../registration-lab-evidence:/evidence
+      - ../../app-a/target/surefire-reports:/source/app-a/target/surefire-reports:ro
+      - ../../app-b/target/surefire-reports:/source/app-b/target/surefire-reports:ro
+      - ${REGISTRATION_EVIDENCE_DIR:?Set evidence directory via the isolated runner}:/evidence
     networks: [lab]
 networks:
   lab:

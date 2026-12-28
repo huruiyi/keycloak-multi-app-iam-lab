@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 scripts/check-registration-parity.py
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 if command -v javac >/dev/null; then
