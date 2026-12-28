@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS registration_attempt (
     last_error VARCHAR(100),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    recovery_claim_until TIMESTAMPTZ
 );
 -- One unresolved reservation per identity in the local DB (also works when A/B share it).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_pending_username

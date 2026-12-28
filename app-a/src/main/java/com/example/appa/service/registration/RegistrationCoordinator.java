@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.Semaphore;
 
 /**
  * Registration saga. All writes in a locked callback commit together; the
@@ -67,6 +68,7 @@ public final class RegistrationCoordinator {
     private final Remote remote;
     private final String owner;
     private final boolean exclusiveRemoteWrites;
+    private final Semaphore registrations;
 
     public RegistrationCoordinator(Store store, Remote remote, String owner) {
         this(store, remote, owner, false);
@@ -74,6 +76,12 @@ public final class RegistrationCoordinator {
 
     /** Enable destructive/repeated writes only when external write isolation is enforced. */
     public RegistrationCoordinator(Store store, Remote remote, String owner, boolean exclusiveRemoteWrites) {
+        this(store, remote, owner, exclusiveRemoteWrites, 4);
+    }
+
+    public RegistrationCoordinator(Store store, Remote remote, String owner, boolean exclusiveRemoteWrites, int maxConcurrent) {
+        if (maxConcurrent < 1) throw new IllegalArgumentException("registration concurrency must be positive");
+        this.registrations = new Semaphore(maxConcurrent);
         this.store = Objects.requireNonNull(store);
         this.remote = Objects.requireNonNull(remote);
         this.owner = Objects.requireNonNull(owner);
@@ -86,6 +94,12 @@ public final class RegistrationCoordinator {
 
     /** Request ID must be scoped to the caller by the web layer. Never replay POST. */
     public String register(UUID id, String username, String email, String password, String passwordHash) {
+        if (!registrations.tryAcquire()) throw new RegistrationFailure("注册服务繁忙，请稍后再试");
+        try { return registerInternal(id, username, email, password, passwordHash); }
+        finally { registrations.release(); }
+    }
+
+    private String registerInternal(UUID id, String username, String email, String password, String passwordHash) {
         Objects.requireNonNull(id);
         Attempt existing;
         try { existing = store.find(id); } catch (RuntimeException e) { throw pending(id); }
@@ -334,7 +348,9 @@ public final class RegistrationCoordinator {
         if (retries >= MAX_RETRIES) {
             return tx.move(State.REVIEW_REQUIRED, a.remoteId(), retries, a.state() + ":" + reason, 0);
         }
-        return tx.move(a.state(), a.remoteId(), retries, reason, 30L << (retries - 1));
+        long delay = 30L << (retries - 1);
+        long jitter = Math.floorMod(a.id().hashCode(), 11);
+        return tx.move(a.state(), a.remoteId(), retries, reason, delay + jitter);
     }
 
     private boolean sameTarget(Attempt a) {

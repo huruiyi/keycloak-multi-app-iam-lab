@@ -237,6 +237,27 @@ public final class RegistrationFaultHarness {
             try { r.c.register(id,USER,"different@example.invalid",PW,HASH); throw new AssertionError("expected conflict"); }
             catch (Conflict expected) {}
         });
+        run("registration-bulkhead-before-journal", () -> {
+            var s=new MemoryStore(); CountDownLatch entered=new CountDownLatch(1), release=new CountDownLatch(1);
+            var k=new FakeRemote() {
+                @Override public void checkReady() {
+                    if (entered.getCount()==0) return;
+                    entered.countDown();
+                    try { if (!release.await(5,TimeUnit.SECONDS)) throw new AssertionError("timed out"); }
+                    catch (InterruptedException ex) { throw new AssertionError(ex); }
+                }
+            };
+            var c=new RegistrationCoordinator(s,k,"app-a",true,1);
+            var pool=Executors.newSingleThreadExecutor();
+            try {
+                var first=pool.submit(()->c.register(USER,EMAIL,PW,HASH));
+                check(entered.await(5,TimeUnit.SECONDS),"first admitted");
+                try {c.register("second","second@example.invalid",PW,HASH);throw new AssertionError("expected busy");}
+                catch (RegistrationFailure expected) {check(s.rows.isEmpty(),"rejected before journal");}
+                release.countDown(); check(first.get(5,TimeUnit.SECONDS)!=null,"first completes");
+            } catch(Exception ex) { throw new AssertionError(ex); }
+            finally {release.countDown();pool.shutdownNow();}
+        });
         run("default-no-destructive-compensation", () -> {
             Rig r=new Rig(); r.s.failInsert=true;
             var safe=new RegistrationCoordinator(r.s,r.k,"app-a");

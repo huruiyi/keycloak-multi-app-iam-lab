@@ -84,6 +84,6 @@ public class MybatisRegistrationStore implements Store {
     }
 
     @Override public List<UUID> due(String owner) {
-        return mapper.dueIds(owner).stream().map(UUID::fromString).toList();
+        return tx.execute(status -> mapper.dueIds(owner).stream().map(UUID::fromString).toList());
     }
 }
