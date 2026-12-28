@@ -1,0 +1,36 @@
+server:
+  port: 8080
+spring:
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    username: reglab
+    password: reglab-only-password
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            client-secret: lab-app-only-secret
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scope: [openid, profile, email]
+        provider:
+          keycloak:
+            issuer-uri: http://keycloak:8080/realms/registration-lab
+            user-name-attribute: preferred_username
+      resourceserver:
+        jwt:
+          issuer-uri: http://keycloak:8080/realms/registration-lab
+          jwk-set-uri: http://keycloak:8080/realms/registration-lab/protocol/openid-connect/certs
+keycloak:
+  auth-server-url: http://keycloak:8080
+  realm: registration-lab
+  admin-client-id: admin-cli
+  admin-username: regadmin
+  admin-password: regadmin-only-password
+registration:
+  recovery-delay-ms: 30000
+  recovery-initial-delay-ms: 30000
+logging:
+  level:
+    org.springframework.security: INFO

@@ -1,0 +1,80 @@
+# All addresses/credentials are synthetic. Never load a deployment application.yml.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: registration_lab
+      POSTGRES_USER: reglab
+      POSTGRES_PASSWORD: reglab-only-password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reglab -d registration_lab"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - pg-lab:/var/lib/postgresql/data
+      - ./bootstrap.sql:/docker-entrypoint-initdb.d/10-registration-lab.sql:ro
+      - ../postgres:/lab-schema:ro
+    networks: [lab]
+  keycloak:
+    image: quay.io/keycloak/keycloak:23.0.0
+    command: ["start-dev", "--import-realm", "--features=declarative-user-profile"]
+    environment:
+      KEYCLOAK_ADMIN: regadmin
+      KEYCLOAK_ADMIN_PASSWORD: regadmin-only-password
+      KC_DB: dev-file
+    volumes:
+      - ./realm.json:/opt/keycloak/data/import/registration-lab.json:ro
+      - kc-lab:/opt/keycloak/data/h2
+    networks: [lab]
+  tests:
+    image: maven:3.10.2-eclipse-temurin-21
+    working_dir: /source
+    command: ["bash", "-ec", "mvn --version; mvn -B -ntp clean verify '-Dtest=*Test,*IT'"]
+    environment:
+      REGISTRATION_ISOLATED_TEST: "1"
+    volumes:
+      - ../..:/source
+      - maven-lab:/root/.m2
+    networks: [lab, build-egress]
+  app-a:
+    image: eclipse-temurin:21-jre-jammy
+    command: ["java", "-jar", "/jar/app-a-1.0.0.jar"]
+    environment:
+      SPRING_CONFIG_LOCATION: file:/lab/application.yml
+      SPRING_APPLICATION_NAME: app-a
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/registration_lab?currentSchema=app_a
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_ID: app-a
+      SERVER_SERVLET_SESSION_COOKIE_NAME: LAB_A_SESSION
+    volumes:
+      - ../../app-a/target:/jar:ro
+      - ./application.yml:/lab/application.yml:ro
+    networks: [lab]
+  app-b:
+    image: eclipse-temurin:21-jre-jammy
+    command: ["java", "-jar", "/jar/app-b-1.0.0.jar"]
+    environment:
+      SPRING_CONFIG_LOCATION: file:/lab/application.yml
+      SPRING_APPLICATION_NAME: app-b
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/registration_lab?currentSchema=app_b
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_ID: app-b
+      SERVER_SERVLET_SESSION_COOKIE_NAME: LAB_B_SESSION
+    volumes:
+      - ../../app-b/target:/jar:ro
+      - ./application.yml:/lab/application.yml:ro
+    networks: [lab]
+  verifier:
+    image: python:3.12-slim
+    working_dir: /lab
+    volumes:
+      - ./verify.py:/lab/verify.py:ro
+      - ../../registration-lab-evidence:/evidence
+    networks: [lab]
+networks:
+  lab:
+    internal: true
+  build-egress: {}
+volumes:
+  pg-lab: {}
+  kc-lab: {}
+  maven-lab: {}

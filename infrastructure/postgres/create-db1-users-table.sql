@@ -11,3 +11,32 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_users_keycloak_id ON users(keycloak_user_id);
+
+-- Additive migration: apply once to each application's actual database/schema.
+-- Does not change, delete or deduplicate existing users.
+CREATE TABLE IF NOT EXISTS registration_attempt (
+    attempt_id UUID PRIMARY KEY,
+    ownership_token UUID UNIQUE NOT NULL,
+    app_owner VARCHAR(32) NOT NULL,
+    keycloak_target TEXT NOT NULL,
+    username VARCHAR(50) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    state VARCHAR(32) NOT NULL CHECK (state IN
+        ('CREATING','COMPENSATING','LOCAL_COMMITTED','COMPLETED','COMPENSATED','REJECTED','REVIEW_REQUIRED')),
+    keycloak_user_id TEXT,
+    retry_count INT NOT NULL DEFAULT 0 CHECK (retry_count >= 0),
+    last_error VARCHAR(100),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- One unresolved reservation per identity in the local DB (also works when A/B share it).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_pending_username
+    ON registration_attempt (lower(username))
+    WHERE state IN ('CREATING','COMPENSATING','LOCAL_COMMITTED','REVIEW_REQUIRED');
+CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_pending_email
+    ON registration_attempt (lower(email))
+    WHERE state IN ('CREATING','COMPENSATING','LOCAL_COMMITTED','REVIEW_REQUIRED');
+CREATE INDEX IF NOT EXISTS idx_registration_recovery
+    ON registration_attempt (app_owner, next_attempt_at)
+    WHERE state IN ('CREATING','COMPENSATING','LOCAL_COMMITTED');

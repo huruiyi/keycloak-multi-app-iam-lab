@@ -1,0 +1,253 @@
+package com.example.appa.service.registration;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Function;
+
+/**
+ * Registration saga. All writes in a locked callback commit together; the
+ * callback must return only after COMMIT. Never replay the create request.
+ */
+public final class RegistrationCoordinator {
+    public enum State {
+        CREATING, COMPENSATING, LOCAL_COMMITTED, COMPLETED, COMPENSATED, REJECTED, REVIEW_REQUIRED
+    }
+
+    public record Attempt(UUID id, UUID ownershipToken, String owner, String target, String username, String email,
+                          State state, String remoteId, int retries, String error) {
+        public String marker() { return owner + ":" + ownershipToken; }
+    }
+
+    public record RemoteUser(String id, String username, String email, String marker, Boolean enabled) {}
+
+    public interface Remote {
+        String target();
+        String createDisabled(Attempt attempt, String password);
+        List<RemoteUser> findExact(String username);
+        RemoteUser get(String id); // null only for a confirmed 404
+        void delete(String id);
+        void enable(String id);
+    }
+
+    public interface Store {
+        void begin(Attempt attempt); // committed before ANY remote write
+        <T> T locked(UUID id, Function<Locked, T> action);
+        List<UUID> due(String owner);
+    }
+
+    public interface Locked {
+        Attempt attempt();
+        boolean linked(String remoteId);
+        boolean localMatches(String remoteId);
+        boolean due();
+        void insertLocal(String remoteId, String passwordHash);
+        Attempt move(State state, String remoteId, int retries, String error, long delaySeconds);
+    }
+
+    public static final class Conflict extends RuntimeException {
+        public Conflict() { super("用户名或邮箱已存在，请使用其他用户名和邮箱"); }
+    }
+
+    public static final class RegistrationFailure extends RuntimeException {
+        public RegistrationFailure(String message) { super(message); }
+    }
+
+    private static final int MAX_RETRIES = 6;
+    private final Store store;
+    private final Remote remote;
+    private final String owner;
+
+    public RegistrationCoordinator(Store store, Remote remote, String owner) {
+        this.store = Objects.requireNonNull(store);
+        this.remote = Objects.requireNonNull(remote);
+        this.owner = Objects.requireNonNull(owner);
+    }
+
+    public String register(String username, String email, String password, String passwordHash) {
+        UUID id = UUID.randomUUID();
+        Attempt intent = new Attempt(id, UUID.randomUUID(), owner, remote.target(), username, email,
+                State.CREATING, null, 0, null);
+        // Do not call Keycloak if journal commit failed (including unknown outcome).
+        try {
+            store.begin(intent);
+        } catch (Conflict conflict) {
+            throw conflict;
+        } catch (RuntimeException unknown) {
+            throw pending(id);
+        }
+        try {
+            store.locked(id, tx -> {
+                Attempt a = tx.attempt();
+                if (a.state() != State.CREATING || a.retries() != 0 || !sameTarget(a)) {
+                    throw new IllegalStateException("Registration no longer eligible for create");
+                }
+                String remoteId;
+                try {
+                    remoteId = remote.createDisabled(a, password);
+                } catch (Conflict conflict) {
+                    // A definitive 409 never grants ownership. Do not look up/delete its winner.
+                    return tx.move(State.REJECTED, null, 0, "REMOTE_CONFLICT", 0);
+                }
+                RemoteUser user = remote.get(remoteId);
+                if (!owned(a, user) || !Boolean.FALSE.equals(user.enabled())
+                        || !remoteId.equals(user.id()) || remoteId.length() > 36) {
+                    return tx.move(State.REVIEW_REQUIRED, remoteId, 0, "CREATE_OWNERSHIP_UNPROVEN", 0);
+                }
+                tx.insertLocal(remoteId, passwordHash);
+                // Atomic with users INSERT, including errors thrown by COMMIT itself.
+                return tx.move(State.LOCAL_COMMITTED, remoteId, 0, null, 0);
+            });
+        } catch (RuntimeException failure) {
+            // May be an ambiguous COMMIT, not necessarily a rollback.
+            // Re-read the durable journal with a fresh transaction/row lock below.
+        }
+
+        Attempt result;
+        try {
+            result = reconcile(id);
+        } catch (RuntimeException unavailable) {
+            throw pending(id);
+        }
+        return switch (result.state()) {
+            case COMPLETED -> result.remoteId();
+            case REJECTED -> throw new Conflict();
+            case COMPENSATED -> throw new RegistrationFailure("注册失败，已安全撤销本次创建，请重试");
+            default -> throw pending(id);
+        };
+    }
+
+    private RegistrationFailure pending(UUID id) {
+        return new RegistrationFailure("注册尚未确认，请勿重复提交；请联系管理员查询处理编号 " + id);
+    }
+
+    public List<UUID> due() { return store.due(owner); }
+
+    public Attempt reconcile(UUID id) {
+        return reconcile(id, false);
+    }
+
+    public Attempt reconcileDue(UUID id) {
+        return reconcile(id, true);
+    }
+
+    private Attempt reconcile(UUID id, boolean dueOnly) {
+        // Persist the discovered ID before the first DELETE. A lost DELETE response
+        // can then be retried by ID and confirmed via 404, even after a restart.
+        Attempt first = store.locked(id, tx -> !dueOnly || tx.due() ? reconcileLocked(tx) : tx.attempt());
+        if (first.state() == State.COMPENSATING && first.retries() == 0) {
+            return store.locked(id, tx -> !dueOnly || tx.due() ? reconcileLocked(tx) : tx.attempt());
+        }
+        return first;
+    }
+
+    private Attempt reconcileLocked(Locked tx) {
+        Attempt a = tx.attempt();
+        if (a.state() != State.CREATING && a.state() != State.COMPENSATING
+                && a.state() != State.LOCAL_COMMITTED) return a;
+        if (!sameTarget(a)) return review(tx, "TARGET_MISMATCH");
+
+        return switch (a.state()) {
+            case CREATING -> discover(tx);
+            case COMPENSATING -> compensate(tx);
+            case LOCAL_COMMITTED -> activate(tx);
+            default -> a;
+        };
+    }
+
+    private Attempt discover(Locked tx) {
+        Attempt a = tx.attempt();
+        List<RemoteUser> matches;
+        try {
+            matches = remote.findExact(a.username());
+        } catch (RuntimeException failure) {
+            return retry(tx, "CREATE_LOOKUP_FAILED");
+        }
+        List<RemoteUser> owned = matches.stream().filter(u -> owned(a, u)).toList();
+        if (owned.size() != 1) {
+            // No match is NOT proof that a timed-out POST will never complete.
+            // Keep the durable reservation, then require manual reconciliation.
+            return retry(tx, owned.isEmpty() ? "CREATE_OUTCOME_UNKNOWN" : "AMBIGUOUS_OWNERSHIP");
+        }
+        RemoteUser u = owned.get(0);
+        if (!Boolean.FALSE.equals(u.enabled()) || tx.linked(u.id())) {
+            return review(tx, "CREATE_ACCOUNT_NOT_SAFE_TO_DELETE");
+        }
+        return tx.move(State.COMPENSATING, u.id(), 0, null, 0);
+    }
+
+    private Attempt compensate(Locked tx) {
+        Attempt a = tx.attempt();
+        if (a.remoteId() == null || tx.linked(a.remoteId())) return review(tx, "LOCAL_LINK_EXISTS_OR_ID_MISSING");
+        RemoteUser u;
+        try {
+            u = remote.get(a.remoteId());
+        } catch (RuntimeException failure) {
+            return retry(tx, "DELETE_LOOKUP_FAILED");
+        }
+        if (u == null) return tx.move(State.COMPENSATED, a.remoteId(), 0, null, 0);
+        if (!a.remoteId().equals(u.id()) || !owned(a, u) || !Boolean.FALSE.equals(u.enabled())) {
+            return review(tx, "DELETE_OWNERSHIP_UNPROVEN");
+        }
+        try {
+            remote.delete(u.id());
+        } catch (RuntimeException failure) {
+            return retry(tx, "DELETE_FAILED");
+        }
+        return tx.move(State.COMPENSATED, a.remoteId(), 0, null, 0);
+    }
+
+    private Attempt activate(Locked tx) {
+        Attempt a = tx.attempt();
+        // Never delete after local COMMIT, not even if enable fails.
+        if (a.remoteId() == null || !tx.localMatches(a.remoteId())) return review(tx, "COMMITTED_LOCAL_LINK_MISSING");
+        RemoteUser u;
+        try {
+            u = remote.get(a.remoteId());
+        } catch (RuntimeException failure) {
+            return retry(tx, "ENABLE_LOOKUP_FAILED");
+        }
+        if (u == null || !a.remoteId().equals(u.id()) || !owned(a, u) || u.enabled() == null) {
+            return review(tx, "ENABLE_OWNERSHIP_UNPROVEN");
+        }
+        if (!u.enabled()) {
+            try {
+                remote.enable(u.id());
+                RemoteUser confirmed = remote.get(u.id());
+                if (!owned(a, confirmed) || !u.id().equals(confirmed.id())
+                        || !Boolean.TRUE.equals(confirmed.enabled())) {
+                    return retry(tx, "ENABLE_NOT_CONFIRMED");
+                }
+            } catch (RuntimeException failure) {
+                return retry(tx, "ENABLE_FAILED");
+            }
+        }
+        return tx.move(State.COMPLETED, a.remoteId(), 0, null, 0);
+    }
+
+    private Attempt review(Locked tx, String reason) {
+        Attempt a = tx.attempt();
+        return tx.move(State.REVIEW_REQUIRED, a.remoteId(), a.retries(),
+                a.state() + ":" + reason, 0);
+    }
+
+    private Attempt retry(Locked tx, String reason) {
+        Attempt a = tx.attempt();
+        int retries = a.retries() + 1;
+        if (retries >= MAX_RETRIES) {
+            return tx.move(State.REVIEW_REQUIRED, a.remoteId(), retries, a.state() + ":" + reason, 0);
+        }
+        return tx.move(a.state(), a.remoteId(), retries, reason, 30L << (retries - 1));
+    }
+
+    private boolean sameTarget(Attempt a) {
+        return owner.equals(a.owner()) && remote.target().equals(a.target());
+    }
+
+    private static boolean owned(Attempt a, RemoteUser u) {
+        return u != null && u.id() != null && !u.id().isBlank()
+                && a.marker().equals(u.marker())
+                && a.username().equalsIgnoreCase(u.username())
+                && a.email().equalsIgnoreCase(u.email());
+    }
+}

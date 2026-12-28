@@ -260,7 +260,7 @@ LogoutTokenJwtDecoder 验证签名、签发方、受众、时间与事件，拒�
 ### 自动回归
 
 - JDK 21 下执行 mvn clean test 和 mvn clean package。注册表单和退出单测无需访问外部服务。
-- 集成测试仅用一次性 PostgreSQL。准备 db1、db2 和对应建表脚本，使用 postgres/test，设置 SSO_TEST_PORT 为本机测试端口，运行 mvn "-Dtest=PostgresIT" test。写入随测试回滚，管理 API 使用模拟响应。
+- 注册集成验收只允许使用独立 Compose 项目：`bash scripts/test-registration-isolated.sh`。新 PostgreSQL 数据卷与 Keycloak 测试 Realm，使用 Maven 3.10.2 / Temurin 21 完整构建并执行两应用真实并发注册；不会连接日常数据库。PostgresIT 及 RegistrationIsolatedTest 仅在容器设置 REGISTRATION_ISOLATED_TEST=1 时运行，使用随机新 schema，验证独立事务提交和补偿；不再依赖外层回滚。详见[用户注册指南](docs/用户注册指南.md)。
 - 启动两个应用后设置 SSO_TEST_USERNAME 和 SSO_TEST_PASSWORD，使用无强制更新操作的专用测试用户。执行 pnpm install --frozen-lockfile、pnpm exec playwright install chromium、pnpm test，检查两个方向的免登录、退出、另一应用首次请求重定向和刷新。真实 GitHub 登录单独验证。
 - /api/session/status 显示是否登录，会话标识已隐藏。排查时避免记录 Cookie、请求正文或令牌。
 

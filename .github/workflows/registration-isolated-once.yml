@@ -1,0 +1,31 @@
+name: Registration isolation acceptance
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/registration-isolated-once.yml'
+permissions:
+  contents: read
+jobs:
+  registration-lab:
+    if: contains(github.event.head_commit.message, '[registration-isolation-once]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Real PostgreSQL, Keycloak, Maven build, dual-app HTTP concurrency
+        shell: bash
+        run: bash scripts/test-registration-isolated.sh
+      - name: Retain observed results, even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registration-isolation-evidence
+          path: |
+            registration-lab-evidence/
+            app-a/target/surefire-reports/
+            app-b/target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 7

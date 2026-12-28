@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.appa.mapper.RegistrationAttemptMapper">
+    <select id="countExisting" resultType="long">
+        SELECT count(*) FROM users WHERE lower(username)=lower(#{username}) OR lower(email)=lower(#{email})
+    </select>
+    <insert id="insertAttempt">
+        INSERT INTO registration_attempt
+          (attempt_id, ownership_token, app_owner, keycloak_target, username, email, state, next_attempt_at)
+        VALUES (CAST(#{id} AS uuid), CAST(#{ownershipToken} AS uuid), #{owner}, #{target},
+                #{username}, #{email}, 'CREATING', now() + interval '5 minutes')
+    </insert>
+    <select id="lockAttempt" resultType="map" useCache="false" flushCache="true">
+        SELECT CAST(attempt_id AS text) AS attempt_id, CAST(ownership_token AS text) AS ownership_token,
+               app_owner, keycloak_target, username, email, state, keycloak_user_id, retry_count, last_error
+        FROM registration_attempt WHERE attempt_id=CAST(#{id} AS uuid) FOR UPDATE
+    </select>
+    <select id="countLinked" resultType="long" useCache="false" flushCache="true">
+        SELECT count(*) FROM users WHERE keycloak_user_id=#{remoteId}
+    </select>
+    <select id="countMatching" resultType="long" useCache="false" flushCache="true">
+        SELECT count(*) FROM users WHERE keycloak_user_id=#{remoteId}
+          AND lower(username)=lower(#{username}) AND lower(email)=lower(#{email})
+    </select>
+    <select id="isDue" resultType="boolean" useCache="false" flushCache="true">
+        SELECT next_attempt_at &lt;= clock_timestamp() FROM registration_attempt WHERE attempt_id=CAST(#{id} AS uuid)
+    </select>
+    <insert id="insertLocal">
+        INSERT INTO users (username,email,password,keycloak_user_id)
+        VALUES (#{username},#{email},#{passwordHash},#{remoteId})
+    </insert>
+    <update id="move">
+        UPDATE registration_attempt SET state=#{state}, keycloak_user_id=#{remoteId,jdbcType=VARCHAR},
+            retry_count=#{retries}, last_error=#{error,jdbcType=VARCHAR}, updated_at=now(),
+            next_attempt_at=now() + (CAST(#{delay} AS bigint) * interval '1 second')
+        WHERE attempt_id=CAST(#{id} AS uuid)
+    </update>
+    <select id="dueIds" resultType="string" useCache="false" flushCache="true">
+        SELECT CAST(attempt_id AS text) FROM registration_attempt
+        WHERE app_owner=#{owner} AND state IN ('CREATING','COMPENSATING','LOCAL_COMMITTED')
+          AND next_attempt_at &lt;= now()
+        ORDER BY next_attempt_at LIMIT 20
+    </select>
+</mapper>

@@ -3,6 +3,7 @@ package com.example.appa.controller;
 import com.example.appa.dto.RegistrationRequest;
 import com.example.appa.service.KeycloakService;
 import com.example.appa.service.UserService;
+import com.example.appa.service.registration.RegistrationCoordinator.RegistrationFailure;
 
 import lombok.RequiredArgsConstructor;
 
@@ -38,6 +39,8 @@ public class UserController {
             return "redirect:/users/registration-success";
         } catch (org.springframework.dao.DuplicateKeyException duplicate) {
             flash.addFlashAttribute("error", "用户名或邮箱已存在，请联系管理员核对关联");
+        } catch (RegistrationFailure safe) {
+            flash.addFlashAttribute("error", safe.getMessage());
         } catch (RuntimeException unavailable) {
             flash.addFlashAttribute("error", "注册未完成，请联系管理员核对账户后再试");
         }
