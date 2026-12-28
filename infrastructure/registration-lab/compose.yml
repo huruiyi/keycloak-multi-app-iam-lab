@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: reglab
       POSTGRES_PASSWORD: reglab-only-password
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U reglab -d registration_lab"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U reglab -d registration_lab"]
       interval: 3s
       timeout: 3s
       retries: 30
@@ -22,10 +22,15 @@ services:
     environment:
       KEYCLOAK_ADMIN: regadmin
       KEYCLOAK_ADMIN_PASSWORD: regadmin-only-password
-      KC_DB: dev-file
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_lab
+      KC_DB_USERNAME: reglab
+      KC_DB_PASSWORD: reglab-only-password
+    depends_on:
+      postgres:
+        condition: service_healthy
     volumes:
       - ./realm.json:/opt/keycloak/data/import/registration-lab.json:ro
-      - kc-lab:/opt/keycloak/data/h2
     networks: [lab]
   tests:
     image: maven:3.10.2-eclipse-temurin-21
@@ -76,5 +81,4 @@ networks:
   build-egress: {}
 volumes:
   pg-lab: {}
-  kc-lab: {}
   maven-lab: {}

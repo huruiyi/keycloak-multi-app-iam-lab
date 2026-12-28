@@ -96,7 +96,7 @@ def setup():
     profile["attributes"] = [a for a in profile["attributes"] if a["name"] != MARKER]
     profile["attributes"].append({"name": MARKER, "displayName": "Registration ownership",
                                   "permissions": {"view": ["admin"], "edit": ["admin"]},
-                                  "multivalued": False})
+                                  })
     profile.setdefault("groups", [])
     json_ok(exchange(ADMIN + "/users/profile", method="PUT", payload=profile, token=admin), (200, 204))
     observed = json_ok(exchange(ADMIN + "/users/profile", token=admin))
