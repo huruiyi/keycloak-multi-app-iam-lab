@@ -11,13 +11,11 @@
 	<script th:if="${username == null}" src="/js/home.js"></script>
 </head>
 <body>
-<nav class="navbar" th:if="${username != null}">
+<nav class="navbar" aria-label="应用切换" th:if="${username != null}">
 	<div class="container">
-		<div class="nav-left">
-			<span class="logo">🎯 <th:block th:text="${app}"></th:block></span>
-			<div class="nav-apps">
-				<a href="http://appa.tbk.com/home">App A</a>
-			</div>
+		<div class="nav-apps">
+			<a href="http://appa.tbk.com/home" th:href="${otherAppUrl} + '/home'"><span aria-hidden="true">🚀</span> App A</a>
+			<a href="/home" class="current" aria-current="page"><span aria-hidden="true">🎯</span> App B</a>
 		</div>
 		<div class="nav-links">
 			<span th:text="'欢迎, ' + ${username}"></span>

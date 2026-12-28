@@ -51,3 +51,6 @@ keycloak:
   admin-client-id: admin-cli
   admin-username: ${KEYCLOAK_ADMIN_USERNAME:}
   admin-password: ${KEYCLOAK_ADMIN_PASSWORD:}
+
+navigation:
+  peer-url: ${OTHER_APP_URL:http://appa.tbk.com}

@@ -37,3 +37,6 @@ registration:
 logging:
   level:
     org.springframework.security: INFO
+
+navigation:
+  peer-url: ${OTHER_APP_URL}

@@ -9,14 +9,15 @@
   "enabled": true,
   "alwaysDisplayInConsole": false,
   "clientAuthenticatorType": "client-secret",
-  "secret": "Gm9i6f3A2Jo7iKfHnSriTkgAI1sbewRO",
   "redirectUris": [
     "http://appa.tbk.com/login/oauth2/code/keycloak",
-    "http://localhost:10000/login/oauth2/code/keycloak"
+    "http://localhost:10000/login/oauth2/code/keycloak",
+    "http://127.0.0.1:11000/login/oauth2/code/keycloak"
   ],
   "webOrigins": [
     "http://appa.tbk.com",
-    "http://localhost:10000"
+    "http://localhost:10000",
+    "http://127.0.0.1:11000"
   ],
   "notBefore": 0,
   "bearerOnly": false,
@@ -30,7 +31,7 @@
   "protocol": "openid-connect",
   "attributes": {
     "frontchannel.logout.session.required": "true",
-    "post.logout.redirect.uris": "http://appa.tbk.com/logout-success##http://localhost:10000/logout-success",
+    "post.logout.redirect.uris": "http://appa.tbk.com/logout-success##http://localhost:10000/logout-success##http://127.0.0.1:11000/logout-success",
     "oauth2.device.authorization.grant.enabled": "false",
     "use.jwks.url": "false",
     "backchannel.logout.revoke.offline.tokens": "false",
@@ -44,7 +45,6 @@
     "dpop.bound.access.tokens": "false",
     "logout.confirmation.enabled": "false",
     "id.token.as.detached.signature": "false",
-    "client.secret.creation.time": "1769954663",
     "client.introspection.response.allow.jwt.claim.enabled": "false",
     "standard.token.exchange.enabled": "false",
     "client.use.lightweight.access.token.enabled": "false",

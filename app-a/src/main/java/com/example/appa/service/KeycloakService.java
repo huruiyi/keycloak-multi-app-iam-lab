@@ -82,10 +82,15 @@ public class KeycloakService implements Remote {
         if (adminUsername.isBlank() || adminPassword.isBlank()) {
             throw new IllegalStateException("管理凭据未配置");
         }
+        // Newer Keycloak servers add fields to admin responses. Keep policy checks explicit.
+        JacksonProvider provider = new JacksonProvider();
+        provider.setMapper(new ObjectMapper()
+                .setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                .disable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES));
         Client client = ClientBuilder.newBuilder()
                 .connectTimeout(5, TimeUnit.SECONDS)
                 .readTimeout(10, TimeUnit.SECONDS)
-                .register(JacksonProvider.class)
+                .register(provider)
                 .build();
         try {
             return KeycloakBuilder.builder().serverUrl(serverUrl).realm("master")

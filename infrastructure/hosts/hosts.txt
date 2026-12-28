@@ -1,3 +1,5 @@
+# Windows 管理员 PowerShell 可从项目根目录执行 .\scripts\set-local-hosts.ps1
+# 域名访问需要本机 80 端口上的 Nginx，Docker 配置见 infrastructure/local/compose.yml。
 # Windows Hosts 配置文件位置
 # 文件路径: C:\Windows\System32\drivers\etc\hosts
 # 需要管理员权限才能编辑

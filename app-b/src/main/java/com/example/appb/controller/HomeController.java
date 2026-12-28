@@ -2,12 +2,14 @@ package com.example.appb.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -19,6 +21,17 @@ import java.util.Map;
 
 @Controller
 public class HomeController {
+
+    private final String otherAppUrl;
+
+    public HomeController(@Value("${navigation.peer-url}") String otherAppUrl) {
+        this.otherAppUrl = otherAppUrl;
+    }
+
+    @ModelAttribute("otherAppUrl")
+    public String otherAppUrl() {
+        return otherAppUrl;
+    }
 
     @GetMapping("/")
     public String index(@AuthenticationPrincipal OidcUser user, Model model) {

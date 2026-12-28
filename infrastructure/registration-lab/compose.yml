@@ -20,7 +20,7 @@ services:
     image: quay.io/keycloak/keycloak:${KEYCLOAK_LAB_VERSION:-23.0.0}
     command: ["start-dev", "--import-realm"]
     environment:
-      KC_FEATURES: ${KEYCLOAK_LAB_FEATURES-declarative-user-profile}
+      KC_FEATURES:  # Inherit only when the runner enables a version-specific feature.
       KC_BOOTSTRAP_ADMIN_USERNAME: regadmin
       KC_BOOTSTRAP_ADMIN_PASSWORD: regadmin-only-password
       KEYCLOAK_ADMIN: regadmin
@@ -57,6 +57,7 @@ services:
     environment:
       SPRING_CONFIG_LOCATION: file:/lab/application.yml
       SPRING_APPLICATION_NAME: app-a
+      OTHER_APP_URL: http://app-b:8080
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/registration_lab?currentSchema=app_a
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_ID: app-a
       SERVER_SERVLET_SESSION_COOKIE_NAME: LAB_A_SESSION
@@ -70,6 +71,7 @@ services:
     environment:
       SPRING_CONFIG_LOCATION: file:/lab/application.yml
       SPRING_APPLICATION_NAME: app-b
+      OTHER_APP_URL: http://app-a:8080
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/registration_lab?currentSchema=app_b
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_ID: app-b
       SERVER_SERVLET_SESSION_COOKIE_NAME: LAB_B_SESSION

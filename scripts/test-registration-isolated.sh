@@ -3,8 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 version="${KEYCLOAK_LAB_VERSION:-23.0.0}"
 case "$version" in
-  23.0.0) export KEYCLOAK_LAB_FEATURES=declarative-user-profile ;;
-  26.5.2) export KEYCLOAK_LAB_FEATURES="" ;;
+  23.0.0) export KC_FEATURES=declarative-user-profile ;;
+  26.5.2) unset KC_FEATURES ;;
   *) echo "Unsupported isolated Keycloak server version"; exit 2 ;;
 esac
 export KEYCLOAK_LAB_VERSION="$version"
@@ -29,15 +29,18 @@ for kind in container volume network; do
   esac
   test -z "$existing" || { echo "Project already exists: $project"; exit 2; }
 done
+touch "$evidence/run-start"
 cleanup() {
   rc=$?
   trap - EXIT
   set +e
   for app in app-a app-b; do
-    if test -d "$app/target/surefire-reports"; then
-      mkdir -p "$evidence/$app"
-      cp -R "$app/target/surefire-reports" "$evidence/$app/" || rc=1
-    fi
+    for report in "$app"/target/surefire-reports/*; do
+      if [[ -f "$report" && "$report" -nt "$evidence/run-start" ]]; then
+        mkdir -p "$evidence/$app/surefire-reports" || rc=1
+        cp "$report" "$evidence/$app/surefire-reports/" || rc=1
+      fi
+    done
   done
   "${compose[@]}" logs --no-color postgres keycloak app-a app-b fault-proxy > "$evidence/services.log" 2>&1 || true
   "${compose[@]}" down -v --remove-orphans > "$evidence/cleanup.log" 2>&1 || rc=1
@@ -56,7 +59,7 @@ trap cleanup EXIT
 for app in app-a app-b; do
   if test -d "$app/target/surefire-reports"; then
     mkdir -p "$evidence/prior-build/$app"
-    mv "$app/target/surefire-reports" "$evidence/prior-build/$app/"
+    cp -R "$app/target/surefire-reports" "$evidence/prior-build/$app/"
   fi
 done
 psql_lab() {
@@ -104,7 +107,7 @@ while read -r schema attempt action; do
   esac
   "${compose[@]}" exec -T -e "PGOPTIONS=-c search_path=$schema" postgres psql -X -v ON_ERROR_STOP=1 \
     -U reglab -d registration_lab -v "attempt_id=$attempt" -v "action=$action" \
-    -f /lab-schema/registration-review-confirm.sql >> "$evidence/review-script.log"
+    -f /lab-schema/registration-review-confirm.sql >> "$evidence/review-script.log" < /dev/null
 done < "$evidence/review-commands.txt"
 "${compose[@]}" up -d --no-deps app-a app-b
 for ((i=0;i<150;i++)); do
@@ -133,7 +136,11 @@ for phase in pg kc; do
   printf 'service=%s\nbefore=%s\nafter=%s\n' "$service" "$before" "$after" > "$evidence/restart-$phase-service.txt"
   "${compose[@]}" up -d --wait postgres keycloak fault-proxy
   # Setup is idempotent; additionally verifies remote readiness after each restart.
-  verify setup | tee "$evidence/restart-$phase-readiness.log"
+  for attempt in {1..20}; do
+    if verify setup 2>&1 | tee -a "$evidence/restart-$phase-readiness.log"; then break; fi
+    test "$attempt" -lt 20 || exit 1
+    sleep 3
+  done
   replicas=1
   if test "$phase" = kc; then replicas=2; fi
   "${compose[@]}" up -d --no-deps --scale "app-a=$replicas" --scale "app-b=$replicas" app-a app-b

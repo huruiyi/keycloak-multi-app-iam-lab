@@ -86,7 +86,33 @@ sso-demo/
 └── pom.xml                     # 父 POM
 ```
 
-## 快速开始
+## Docker 本地域名环境
+
+App A 和 App B 的导航始终按 A、B 排列，白底项表示当前应用。导航地址由部署配置提供。默认入口为 [App A](http://appa.tbk.com/) 和 [App B](http://appb.tbk.com/)。
+
+1. 在管理员 PowerShell 中运行 `./scripts/set-local-hosts.ps1`，将两个域名解析到 `127.0.0.1`。也可按 [hosts 示例](infrastructure/hosts/hosts.txt) 手动添加。
+2. 在仓库根目录用 JDK 21 和 Maven 打包。首次启动时生成本地凭据，之后复用同一文件。
+
+```powershell
+New-Item -ItemType Directory -Force tmp | Out-Null
+if (!(Test-Path tmp/domains.env)) {
+    'APP_A_CLIENT_SECRET','APP_B_CLIENT_SECRET','KEYCLOAK_ADMIN_PASSWORD','POSTGRES_PASSWORD' |
+        ForEach-Object { "$_=$([guid]::NewGuid().ToString('N'))" } |
+        Set-Content tmp/domains.env -Encoding ascii
+}
+mvn -B package -DskipTests
+if ($LASTEXITCODE) { throw 'Maven build failed' }
+docker compose --env-file tmp/domains.env -f infrastructure/local/compose.yml up -d
+docker compose --env-file tmp/domains.env -f infrastructure/local/compose.yml ps -a
+```
+
+本地环境需要空闲端口 80、11000、21000、18081 和 15433。已有服务占用这些端口时可直接使用现有入口。[Nginx 配置](infrastructure/nginx/docker-domains.conf) 将两个域名分别转发到 bridge 的 11000 和 21000 端口，保留原始 Host。[Keycloak 控制台](http://127.0.0.1:18081/admin/) 使用账号 `regadmin` 和本地环境文件中的管理员密码。
+
+首次启动导入 [fairy.vip Realm](infrastructure/local/realm.json)，随后 profile 服务配置注册属性并以 0 退出。登录回调路径为 `/login/oauth2/code/keycloak`，退出回调路径为 `/logout-success`。两个客户端各自允许本应用的域名和直接访问地址。后端登出通知使用 Docker 网络内的 `bridge:11000` 和 `bridge:21000`。已有 Realm 请在客户端设置中同步相应 URI，并核对凭据。
+
+使用 IP 入口时，可在 `tmp/domains.env` 中设置 `APP_A_PUBLIC_URL=http://127.0.0.1:11000` 和 `APP_B_PUBLIC_URL=http://127.0.0.1:21000` 后重新执行 Compose。使用本机 Java 进程时，在各进程内设置 `OTHER_APP_URL` 为对方的浏览器访问地址，例如 App A 使用 `http://localhost:20000`。地址末尾省略斜杠。
+
+## 本机直接运行
 
 [客户端配置](infrastructure/keycloak/clients/) · [数据库脚本](infrastructure/postgres/) · [Nginx 配置](infrastructure/nginx/nginx.conf) · [hosts 示例](infrastructure/hosts/hosts.txt)
 
@@ -202,7 +228,7 @@ mvn spring-boot:run
 6. **获取凭证**:
    - 进入 `Credentials` 标签
    - 复制 `Client secret`
-   - 更新到 `app-a/src/main/resources/application.yml`
+   - 设置环境变量 `APP_A_CLIENT_SECRET`
 
 ### 创建客户端 App B
 

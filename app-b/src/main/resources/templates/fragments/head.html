@@ -19,7 +19,7 @@
 		}
 
 		.navbar {
-			background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+			background: linear-gradient(135deg, #a63193 0%, #be2959 100%);
 			padding: 0.5rem 0;
 			box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
 		}
@@ -28,45 +28,41 @@
 			display: flex;
 			justify-content: space-between;
 			align-items: center;
-		}
-
-		.nav-left {
-			display: flex;
-			gap: 15px;
-			align-items: center;
-		}
-
-		.logo {
-			color: white;
-			font-size: 1.2rem;
-			font-weight: bold;
+			flex-wrap: wrap;
+			gap: 8px 16px;
+			padding: 0 16px;
 		}
 
 		.nav-apps {
 			display: flex;
-			gap: 10px;
+			gap: 4px;
 			align-items: center;
 		}
 
 		.nav-apps a {
 			color: white;
 			text-decoration: none;
-			padding: 6px 12px;
-			border-radius: 4px;
-			background: rgba(255, 255, 255, 0.2);
-			transition: all 0.3s;
-			font-size: 0.9rem;
-			font-weight: 500;
+			padding: 7px 14px;
+			border-radius: 6px;
+			font-size: 1rem;
+			font-weight: 600;
+			white-space: nowrap;
 		}
 
-		.nav-apps a:hover {
-			background: rgba(255, 255, 255, 0.3);
-			transform: translateY(-1px);
+		.nav-apps a:not(.current):hover {
+			background: rgba(255, 255, 255, 0.16);
+		}
+
+		.nav-apps a:focus-visible {
+			outline: 2px solid white;
+			outline-offset: 2px;
 		}
 
 		.nav-apps a.current {
-			background: rgba(255, 255, 255, 0.4);
-			font-weight: bold;
+			background: white;
+			color: #9d2056;
+			font-weight: 700;
+			box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
 		}
 
 		.nav-links {

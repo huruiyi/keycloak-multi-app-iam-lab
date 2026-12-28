@@ -231,6 +231,7 @@ def race_suite():
         ("app_a_same_name_diff_email",("app-a","lab_only_a","oa1@example.invalid"),("app-a","lab_only_a","oa2@example.invalid")),
         ("app_b_same_name_diff_email",("app-b","lab_only_b","ob1@example.invalid"),("app-b","lab_only_b","ob2@example.invalid")),
         ("cross_case_normalization",("app-a","LAB_CASE","CASE@example.invalid"),("app-b","lab_case","case@example.invalid")),
+        ("cross_email_case", ("app-a","lab_case_mail_a","EmailCase@example.invalid"), ("app-b","lab_case_mail_b","emailcase@example.invalid")),
         ("pressure_50", *[("app-a" if i%2==0 else "app-b","lab_pressure50","pressure50@example.invalid") for i in range(50)]),
         ("pressure_100", *[("app-a" if i%2==0 else "app-b","lab_pressure100","pressure100@example.invalid") for i in range(100)]),
     ]

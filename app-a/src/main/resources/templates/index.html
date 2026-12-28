@@ -100,7 +100,7 @@
             
             <div class="app-links">
                 <a href="/home" class="btn">进入 App A 主页</a>
-                <a href="http://appb.tbk.com/home" class="btn secondary">跳转到 App B</a>
+                <a href="http://appb.tbk.com/home" th:href="${otherAppUrl} + '/home'" class="btn secondary">跳转到 App B</a>
             </div>
             
             <!-- 调试信息 -->
