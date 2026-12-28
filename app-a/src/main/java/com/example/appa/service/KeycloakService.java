@@ -113,8 +113,18 @@ public class KeycloakService implements Remote {
         credential.setValue(password);
         user.setCredentials(List.of(credential));
         // Single POST: no enabled account without a password, no second resetPassword call.
-        try (Keycloak kc = getKeycloakInstance();
-             Response response = kc.realm(realm).users().create(user)) {
+        Keycloak client;
+        try {
+            client = getKeycloakInstance();
+        } catch (RuntimeException preflight) {
+            throw new NotDispatched();
+        }
+        try (Keycloak kc = client) {
+            try { kc.tokenManager().getAccessTokenString(); }
+            catch (RuntimeException preflight) { throw new NotDispatched(); }
+            // Once the POST method is invoked, network and unexpected response errors
+            // are ambiguous. Do not retry the call or infer absence from HTTP status.
+            try (Response response = kc.realm(realm).users().create(user)) {
             if (response.getStatus() == 409) throw new Conflict();
             if (response.getStatus() != 201) {
                 throw new IllegalStateException("Keycloak create HTTP " + response.getStatus());
@@ -122,6 +132,7 @@ public class KeycloakService implements Remote {
             String id = CreatedResponseUtil.getCreatedId(response);
             if (id == null || id.isBlank()) throw new IllegalStateException("Missing created ID");
             return id;
+            }
         }
     }
 

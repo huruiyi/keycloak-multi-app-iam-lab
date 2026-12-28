@@ -129,6 +129,7 @@
         
         <form id="registerForm" action="/users/register" method="POST" onsubmit="return handleSubmit(event)">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <input type="hidden" name="registrationKey" th:value="${registrationKey}" />
             
             <div class="form-group">
                 <label for="username">用户名:</label>

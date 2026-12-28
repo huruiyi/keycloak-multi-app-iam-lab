@@ -13,17 +13,20 @@ public final class RegistrationFaultHarness {
     static final class MemoryStore implements Store {
         Map<UUID, Attempt> rows = new LinkedHashMap<>();
         Map<String, String> local = new HashMap<>();
-        boolean failBegin, failInsert, failCommit, loseCommitAck, crashBeforeLocal;
+        boolean failBegin, loseBeginAck, failInsert, failCommit, loseCommitAck, crashBeforeLocal;
         @Override public synchronized void begin(Attempt a) {
+            if (rows.containsKey(a.id())) throw new Conflict();
             if (failBegin) throw new IllegalStateException("db offline");
             for (Attempt other : rows.values()) {
-                if (Set.of(State.CREATING, State.COMPENSATING, State.LOCAL_COMMITTED, State.REVIEW_REQUIRED)
+                if (Set.of(State.RESERVED, State.CREATING, State.COMPENSATING, State.LOCAL_COMMITTED, State.REVIEW_REQUIRED)
                         .contains(other.state()) && (other.username().equalsIgnoreCase(a.username())
                         || other.email().equalsIgnoreCase(a.email()))) throw new Conflict();
             }
             if (local.containsValue(a.username())) throw new Conflict();
             rows.put(a.id(), a);
+            if (loseBeginAck) throw new IllegalStateException("begin ACK lost");
         }
+        @Override public synchronized Attempt find(UUID id) { return rows.get(id); }
         @Override public synchronized <T> T locked(UUID id, Function<Locked,T> action) {
             Attempt before = rows.get(id);
             Map<String,String> snapshot = new HashMap<>(local);
@@ -211,6 +214,28 @@ public final class RegistrationFaultHarness {
             Rig r=new Rig(); r.s.failInsert=true; r.k.failDelete=true; r.fails();
             r.k.target="other|realm"; r.recover(); r.state(State.REVIEW_REQUIRED);
             check(r.k.deletes==1,"no call to changed target");
+        });
+        run("initial-commit-ack-lost-no-post-release-reservation", () -> {
+            Rig r=new Rig(); r.s.loseBeginAck=true; r.fails();
+            r.state(State.RESERVED); check(r.k.posts==0,"no POST");
+            r.recover(); r.state(State.COMPENSATED);
+            r.s.loseBeginAck=false; r.register(); r.state(State.COMPLETED);
+        });
+        run("proven-before-post-failure-releases-reservation", () -> {
+            var s=new MemoryStore(); var k=new FakeRemote(){
+                @Override public String createDisabled(Attempt a,String password){ throw new NotDispatched(); }
+            };
+            try { new RegistrationCoordinator(s,k,"app-a").register(USER,EMAIL,PW,HASH); throw new AssertionError("expected failure"); }
+            catch (RegistrationFailure expected) {}
+            check(s.last().state()==State.COMPENSATED && k.posts==0,"no pending identity");
+        });
+        run("request-id-replay-returns-original-result", () -> {
+            Rig r=new Rig(); UUID id=UUID.randomUUID();
+            String one=r.c.register(id,USER,EMAIL,PW,HASH);
+            String two=r.c.register(id,USER,EMAIL,PW,HASH);
+            check(one.equals(two) && r.k.posts==1 && r.s.rows.size()==1,"idempotent");
+            try { r.c.register(id,USER,"different@example.invalid",PW,HASH); throw new AssertionError("expected conflict"); }
+            catch (Conflict expected) {}
         });
         run("default-no-destructive-compensation", () -> {
             Rig r=new Rig(); r.s.failInsert=true;

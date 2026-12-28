@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class RegistrationCoordinator {
     public enum State {
-        CREATING, COMPENSATING, LOCAL_COMMITTED, COMPLETED, COMPENSATED, REJECTED, REVIEW_REQUIRED
+        RESERVED, CREATING, COMPENSATING, LOCAL_COMMITTED, COMPLETED, COMPENSATED, REJECTED, REVIEW_REQUIRED
     }
 
     public record Attempt(UUID id, UUID ownershipToken, String owner, String target, String username, String email,
@@ -35,6 +35,7 @@ public final class RegistrationCoordinator {
 
     public interface Store {
         void begin(Attempt attempt); // committed before ANY remote write
+        Attempt find(UUID id); // side-effect-free durable lookup, null only if absent
         <T> T locked(UUID id, Function<Locked, T> action);
         List<UUID> due(String owner);
     }
@@ -46,6 +47,11 @@ public final class RegistrationCoordinator {
         boolean due();
         void insertLocal(String remoteId, String passwordHash);
         Attempt move(State state, String remoteId, int retries, String error, long delaySeconds);
+    }
+
+    /** Only throw when the adapter can prove that no create request was dispatched. */
+    public static final class NotDispatched extends RuntimeException {
+        public NotDispatched() { super("CREATE_NOT_DISPATCHED"); }
     }
 
     public static final class Conflict extends RuntimeException {
@@ -75,29 +81,64 @@ public final class RegistrationCoordinator {
     }
 
     public String register(String username, String email, String password, String passwordHash) {
+        return register(UUID.randomUUID(), username, email, password, passwordHash);
+    }
+
+    /** Request ID must be scoped to the caller by the web layer. Never replay POST. */
+    public String register(UUID id, String username, String email, String password, String passwordHash) {
+        Objects.requireNonNull(id);
+        Attempt existing;
+        try { existing = store.find(id); } catch (RuntimeException e) { throw pending(id); }
+        if (existing != null) return repeat(existing, username, email);
         try { remote.checkReady(); } catch (RuntimeException e) {
             throw new RegistrationFailure("注册暂不可用，请联系管理员检查注册配置");
         }
-        UUID id = UUID.randomUUID();
         Attempt intent = new Attempt(id, UUID.randomUUID(), owner, remote.target(), username, email,
-                State.CREATING, null, 0, null);
+                State.RESERVED, null, 0, null);
         // Do not call Keycloak if journal commit failed (including unknown outcome).
         try {
             store.begin(intent);
         } catch (Conflict conflict) {
+            try { existing = store.find(id); } catch (RuntimeException e) { throw pending(id); }
+            if (existing != null) return repeat(existing, username, email);
             throw conflict;
         } catch (RuntimeException unknown) {
+            // This caller never proceeds to dispatch. RESERVED recovery may release
+            // the intent; if this transaction didn't commit there is nothing to do.
             throw pending(id);
         }
         try {
             store.locked(id, tx -> {
                 Attempt a = tx.attempt();
-                if (a.state() != State.CREATING || a.retries() != 0 || !sameTarget(a)) {
+                if (a.state() != State.RESERVED || !sameTarget(a)
+                        || !intent.ownershipToken().equals(a.ownershipToken())) throw pending(id);
+                return tx.move(State.CREATING, null, 0, null, 300);
+            });
+        } catch (RuntimeException unknown) {
+            // No POST was sent by this caller. Do not start it after a lost dispatch COMMIT.
+            try {
+                store.locked(id, tx -> {
+                    Attempt a = tx.attempt();
+                    if (intent.ownershipToken().equals(a.ownershipToken())
+                            && (a.state() == State.RESERVED || a.state() == State.CREATING))
+                        return tx.move(State.COMPENSATED, null, 0, "NO_POST_DISPATCHED", 0);
+                    return a;
+                });
+            } catch (RuntimeException unavailable) { /* durable recovery */ }
+            throw pending(id);
+        }
+        try {
+            store.locked(id, tx -> {
+                Attempt a = tx.attempt();
+                if (a.state() != State.CREATING || a.retries() != 0 || !sameTarget(a)
+                        || !intent.ownershipToken().equals(a.ownershipToken())) {
                     throw new IllegalStateException("Registration no longer eligible for create");
                 }
                 String remoteId;
                 try {
                     remoteId = remote.createDisabled(a, password);
+                } catch (NotDispatched safe) {
+                    return tx.move(State.COMPENSATED, null, 0, "NO_POST_DISPATCHED", 0);
                 } catch (Conflict conflict) {
                     // A definitive 409 never grants ownership. Do not look up/delete its winner.
                     return tx.move(State.REJECTED, null, 0, "REMOTE_CONFLICT", 0);
@@ -122,11 +163,26 @@ public final class RegistrationCoordinator {
         } catch (RuntimeException unavailable) {
             throw pending(id);
         }
+        return result(result);
+    }
+
+    private String repeat(Attempt existing, String username, String email) {
+        if (!sameTarget(existing) || !existing.username().equals(username) || !existing.email().equals(email))
+            throw new Conflict();
+        return result(existing);
+    }
+
+    public String status(UUID id) {
+        Attempt a = store.find(id);
+        return a == null || !owner.equals(a.owner()) ? "NOT_FOUND" : a.state().name();
+    }
+
+    private String result(Attempt result) {
         return switch (result.state()) {
             case COMPLETED -> result.remoteId();
             case REJECTED -> throw new Conflict();
             case COMPENSATED -> throw new RegistrationFailure("注册失败，已安全撤销本次创建，请重试");
-            default -> throw pending(id);
+            default -> throw pending(result.id());
         };
     }
 
@@ -166,7 +222,9 @@ public final class RegistrationCoordinator {
 
     private Attempt reconcileLocked(Locked tx, AtomicBoolean activationPrepared) {
         Attempt a = tx.attempt();
-        if (a.state() != State.CREATING && a.state() != State.COMPENSATING
+        if (a.state() == State.RESERVED && sameTarget(a))
+            return tx.move(State.COMPENSATED, null, 0, "NO_POST_DISPATCHED", 0);
+        if (a.state() != State.RESERVED && a.state() != State.CREATING && a.state() != State.COMPENSATING
                 && a.state() != State.LOCAL_COMMITTED) return a;
         if (!sameTarget(a)) return review(tx, "TARGET_MISMATCH");
 

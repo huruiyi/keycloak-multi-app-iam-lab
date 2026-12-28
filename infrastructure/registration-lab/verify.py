@@ -107,11 +107,14 @@ def setup():
 
 class Csrf(HTMLParser):
     value = None
+    key = None
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag.lower() == "input" and attrs.get("name") == "_csrf":
             self.value = attrs.get("value")
+        if tag.lower() == "input" and attrs.get("name") == "registrationKey":
+            self.key = attrs.get("value")
 
 
 def register(app, username, email, barrier=None):
@@ -121,11 +124,11 @@ def register(app, username, email, barrier=None):
     assert status == 200, f"{app} registration form HTTP {status}"
     parser = Csrf()
     parser.feed(body.decode())
-    assert parser.value, f"{app} form did not render CSRF token"
+    assert parser.value and parser.key, f"{app} form did not render CSRF/idempotency fields"
     if barrier:
         barrier.wait(timeout=45)
     status, headers, _ = exchange(url, method="POST", session=session, timeout=180, accept="text/html",
-                                  form={"_csrf": parser.value, "username": username, "email": email,
+                                  form={"_csrf": parser.value, "registrationKey": parser.key, "username": username, "email": email,
                                         "password": PASSWORD, "confirmPassword": PASSWORD})
     assert status in (302, 303), f"{app} registration POST HTTP {status}"
     path = urllib.parse.urlsplit(headers.get("Location", "")).path

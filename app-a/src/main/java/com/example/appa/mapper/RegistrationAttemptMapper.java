@@ -12,6 +12,7 @@ public interface RegistrationAttemptMapper {
     int insertAttempt(@Param("id") String id, @Param("ownershipToken") String ownershipToken,
                       @Param("owner") String owner, @Param("target") String target,
                       @Param("username") String username, @Param("email") String email);
+    Map<String,Object> findAttempt(@Param("id") String id);
     Map<String,Object> lockAttempt(@Param("id") String id);
     long countLinked(@Param("remoteId") String remoteId);
     long countMatching(@Param("remoteId") String remoteId, @Param("username") String username,

@@ -23,6 +23,13 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public void register(RegistrationRequest request) {
+        register(request, java.util.UUID.randomUUID());
+    }
+
+    @Override public String registrationStatus(java.util.UUID key) { return coordinator.status(key); }
+
+    @Override
+    public void register(RegistrationRequest request, java.util.UUID key) {
         if (request == null || !request.valid()) {
             throw new IllegalArgumentException("注册信息无效");
         }
@@ -30,7 +37,7 @@ public class UserServiceImpl implements UserService {
             throw new RegistrationFailure("注册必须在独立事务边界执行");
         }
         try {
-            coordinator.register(request.username().toLowerCase(Locale.ROOT),
+            coordinator.register(key, request.username().toLowerCase(Locale.ROOT),
                     request.email().toLowerCase(Locale.ROOT), request.password(),
                     passwordEncoder.encode(request.password()));
         } catch (Conflict conflict) {

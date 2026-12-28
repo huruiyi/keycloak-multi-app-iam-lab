@@ -40,6 +40,7 @@ public class SecurityConfig {
                                                 "/logout/connect/back-channel/keycloak",
                                                 "/api/session/status",
                                                 "/users/register",
+                                                "/users/register/status",
                                                 "/users/registration-success")
                                         .permitAll()
                                         .requestMatchers("/home", "/home/**")

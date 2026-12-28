@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS registration_attempt (
     username VARCHAR(50) NOT NULL,
     email VARCHAR(100) NOT NULL,
     state VARCHAR(32) NOT NULL CHECK (state IN
-        ('CREATING','COMPENSATING','LOCAL_COMMITTED','COMPLETED','COMPENSATED','REJECTED','REVIEW_REQUIRED')),
+        ('RESERVED','CREATING','COMPENSATING','LOCAL_COMMITTED','COMPLETED','COMPENSATED','REJECTED','REVIEW_REQUIRED')),
     keycloak_user_id TEXT,
     retry_count INT NOT NULL DEFAULT 0 CHECK (retry_count >= 0),
     last_error VARCHAR(100),
@@ -19,10 +19,10 @@ CREATE TABLE IF NOT EXISTS registration_attempt (
 -- One unresolved reservation per identity in the local DB (also works when A/B share it).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_pending_username
     ON registration_attempt (lower(username))
-    WHERE state IN ('CREATING','COMPENSATING','LOCAL_COMMITTED','REVIEW_REQUIRED');
+    WHERE state IN ('RESERVED','CREATING','COMPENSATING','LOCAL_COMMITTED','REVIEW_REQUIRED');
 CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_pending_email
     ON registration_attempt (lower(email))
-    WHERE state IN ('CREATING','COMPENSATING','LOCAL_COMMITTED','REVIEW_REQUIRED');
+    WHERE state IN ('RESERVED','CREATING','COMPENSATING','LOCAL_COMMITTED','REVIEW_REQUIRED');
 CREATE INDEX IF NOT EXISTS idx_registration_recovery
     ON registration_attempt (app_owner, next_attempt_at)
-    WHERE state IN ('CREATING','COMPENSATING','LOCAL_COMMITTED');
+    WHERE state IN ('RESERVED','CREATING','COMPENSATING','LOCAL_COMMITTED');

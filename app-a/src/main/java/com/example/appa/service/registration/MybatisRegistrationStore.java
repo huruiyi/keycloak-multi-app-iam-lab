@@ -44,11 +44,7 @@ public class MybatisRegistrationStore implements Store {
         return tx.execute(status -> {
             Map<String,Object> row = mapper.lockAttempt(id.toString());
             if (row == null) throw new IllegalStateException("Registration attempt missing");
-            Attempt a = new Attempt(id, UUID.fromString((String) row.get("ownership_token")),
-                    (String) row.get("app_owner"), (String) row.get("keycloak_target"),
-                    (String) row.get("username"), (String) row.get("email"),
-                    State.valueOf((String) row.get("state")), (String) row.get("keycloak_user_id"),
-                    ((Number) row.get("retry_count")).intValue(), (String) row.get("last_error"));
+            Attempt a = fromRow(id, row);
             return action.apply(new Locked() {
                 private Attempt current = a;
                 @Override public Attempt attempt() { return current; }
@@ -72,6 +68,19 @@ public class MybatisRegistrationStore implements Store {
                 }
             });
         });
+    }
+
+    private static Attempt fromRow(UUID id, Map<String,Object> row) {
+        return new Attempt(id, UUID.fromString((String) row.get("ownership_token")),
+                    (String) row.get("app_owner"), (String) row.get("keycloak_target"),
+                    (String) row.get("username"), (String) row.get("email"),
+                    State.valueOf((String) row.get("state")), (String) row.get("keycloak_user_id"),
+                    ((Number) row.get("retry_count")).intValue(), (String) row.get("last_error"));
+    }
+
+    @Override public Attempt find(UUID id) {
+        Map<String,Object> row=mapper.findAttempt(id.toString());
+        return row == null ? null : fromRow(id,row);
     }
 
     @Override public List<UUID> due(String owner) {
