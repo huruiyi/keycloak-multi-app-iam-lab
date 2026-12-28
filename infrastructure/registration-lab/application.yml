@@ -9,6 +9,7 @@ spring:
     oauth2:
       client:
         registration:
+  exclusive-remote-writes: true
           keycloak:
             client-secret: lab-app-only-secret
             authorization-grant-type: authorization_code
@@ -29,6 +30,7 @@ keycloak:
   admin-username: regadmin
   admin-password: regadmin-only-password
 registration:
+  exclusive-remote-writes: true
   recovery-delay-ms: 30000
   recovery-initial-delay-ms: 30000
 logging:

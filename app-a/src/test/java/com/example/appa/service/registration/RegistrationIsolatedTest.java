@@ -87,7 +87,7 @@ class RegistrationIsolatedTest {
 
     private String state() { return jdbc.queryForObject("SELECT state FROM registration_attempt",String.class); }
     private long locals() { return jdbc.queryForObject("SELECT count(*) FROM users",Long.class); }
-    private RegistrationCoordinator coordinator(Remote remote) { return new RegistrationCoordinator(store,remote,"app-a"); }
+    private RegistrationCoordinator coordinator(Remote remote) { return new RegistrationCoordinator(store,remote,"app-a", true); }
     private String username() { return "reg_" + UUID.randomUUID().toString().replace("-","").substring(0,16); }
     private String email(String u) { return u + "@example.invalid"; }
 
@@ -169,6 +169,7 @@ class RegistrationIsolatedTest {
         boolean loseCreateAck, failDelete, loseEnableAck;
         FaultRemote(KeycloakService delegate) { this.delegate=delegate; }
         public String target() { return delegate.target(); }
+        public void checkReady() { delegate.checkReady(); }
         public String createDisabled(Attempt a,String password) {
             String id=delegate.createDisabled(a,password);
             if (loseCreateAck) throw new IllegalStateException("injected lost create response");

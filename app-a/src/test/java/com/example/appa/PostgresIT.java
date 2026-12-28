@@ -72,7 +72,7 @@ class PostgresIT {
                 }
             };
             var encoder = new BCryptPasswordEncoder();
-            var service = new UserServiceImpl(new RegistrationCoordinator(store,remote,"app-a"),encoder);
+            var service = new UserServiceImpl(new RegistrationCoordinator(store,remote,"app-a", true),encoder);
             var request = new RegistrationRequest("Tester","test@example.org","private","private");
             service.register(request);
             assertEquals(userRef.get().id(),jdbc.queryForObject("SELECT keycloak_user_id FROM users", String.class));

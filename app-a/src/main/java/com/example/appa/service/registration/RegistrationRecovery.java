@@ -4,6 +4,7 @@ import com.example.appa.service.KeycloakService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -15,8 +16,9 @@ import java.util.UUID;
 @EnableScheduling
 class RegistrationConfiguration {
     @Bean
-    RegistrationCoordinator registrationCoordinator(MybatisRegistrationStore store, KeycloakService keycloak) {
-        return new RegistrationCoordinator(store, keycloak, "app-a");
+    RegistrationCoordinator registrationCoordinator(MybatisRegistrationStore store, KeycloakService keycloak,
+            @Value("${registration.exclusive-remote-writes:false}") boolean exclusive) {
+        return new RegistrationCoordinator(store, keycloak, "app-a", exclusive);
     }
 }
 

@@ -108,7 +108,7 @@ public final class RegistrationFaultHarness {
     static class Rig {
         final MemoryStore s = new MemoryStore();
         final FakeRemote k = new FakeRemote();
-        final RegistrationCoordinator c = new RegistrationCoordinator(s,k,"app-a");
+        final RegistrationCoordinator c = new RegistrationCoordinator(s,k,"app-a", true);
         String register() { return c.register(USER,EMAIL,PW,HASH); }
         void fails() {
             try { register(); throw new AssertionError("expected failure"); }
@@ -204,7 +204,7 @@ public final class RegistrationFaultHarness {
             try { r.register(); throw new IllegalStateException("expected crash"); }
             catch (AssertionError crash) { check("simulated process stop".equals(crash.getMessage()),"actual injected stop"); }
             r.state(State.CREATING);
-            new RegistrationCoordinator(r.s,r.k,"app-a").reconcile(r.s.last().id());
+            new RegistrationCoordinator(r.s,r.k,"app-a", true).reconcile(r.s.last().id());
             r.clean();
         });
         run("target-changed-no-remote-delete", () -> {
@@ -212,13 +212,38 @@ public final class RegistrationFaultHarness {
             r.k.target="other|realm"; r.recover(); r.state(State.REVIEW_REQUIRED);
             check(r.k.deletes==1,"no call to changed target");
         });
+        run("default-no-destructive-compensation", () -> {
+            Rig r=new Rig(); r.s.failInsert=true;
+            var safe=new RegistrationCoordinator(r.s,r.k,"app-a");
+            try { safe.register(USER,EMAIL,PW,HASH); throw new AssertionError("expected failure"); }
+            catch (RegistrationFailure expected) {}
+            r.state(State.REVIEW_REQUIRED);
+            check(r.k.deletes==0 && r.k.users.size()==1,"external write contract is not asserted");
+        });
+        run("default-no-reenable-after-admin-disable", () -> {
+            Rig r=new Rig(); r.k.loseEnableAck=true;
+            var safe=new RegistrationCoordinator(r.s,r.k,"app-a");
+            try { safe.register(USER,EMAIL,PW,HASH); throw new AssertionError("expected failure"); }
+            catch (RegistrationFailure expected) {}
+            String id=r.s.last().remoteId(); var u=r.k.get(id);
+            r.k.users.put(id,new RemoteUser(id,USER,EMAIL,u.marker(),false));
+            r.k.loseEnableAck=false; safe.reconcile(r.s.last().id());
+            r.state(State.REVIEW_REQUIRED); check(r.k.enables==1 && !r.k.get(id).enabled(),"admin disable preserved");
+        });
+        run("readiness-failure-no-reservation", () -> {
+            var s=new MemoryStore();
+            var k=new FakeRemote(){ @Override public void checkReady(){ throw new IllegalStateException("policy"); }};
+            try { new RegistrationCoordinator(s,k,"app-a").register(USER,EMAIL,PW,HASH); throw new AssertionError("expected failure"); }
+            catch (RegistrationFailure expected) {}
+            check(s.rows.isEmpty() && k.posts==0,"fail closed before journal");
+        });
         run("concurrent-same-database", () -> concurrent(false));
         run("concurrent-app-a-b-shared-realm-separate-db", () -> concurrent(true));
     }
 
     static void concurrent(boolean separate) {
         Rig a=new Rig(); MemoryStore b=separate?new MemoryStore():a.s;
-        RegistrationCoordinator other=new RegistrationCoordinator(b,a.k,"app-b");
+        RegistrationCoordinator other=new RegistrationCoordinator(b,a.k,"app-b", true);
         ExecutorService pool=Executors.newFixedThreadPool(2);
         CountDownLatch start=new CountDownLatch(1);
         try {

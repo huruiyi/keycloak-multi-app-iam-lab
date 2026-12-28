@@ -5,6 +5,9 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.client.ClientBuilder;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.HttpHeaders;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.keycloak.admin.client.CreatedResponseUtil;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.JacksonProvider;
@@ -35,6 +38,45 @@ public class KeycloakService implements Remote {
     private String adminUsername;
     @Value("${keycloak.admin-password:}")
     private String adminPassword;
+
+    @Value("${registration.enabled:true}")
+    private boolean registrationEnabled = true;
+
+    @Override public void checkReady() {
+        if (!registrationEnabled) throw new IllegalStateException("Registration disabled");
+        try (Keycloak kc = getKeycloakInstance()) {
+            var settings = kc.realm(realm).toRepresentation();
+            if (!Boolean.FALSE.equals(settings.isDuplicateEmailsAllowed())
+                    || !Boolean.FALSE.equals(settings.isEditUsernameAllowed())) {
+                throw new IllegalStateException("Registration realm policy mismatch");
+            }
+            // Use the common REST resource rather than version-specific profile DTOs.
+            try (Client client = ClientBuilder.newBuilder().connectTimeout(5, TimeUnit.SECONDS)
+                    .readTimeout(10, TimeUnit.SECONDS).build();
+                 Response response = client.target(serverUrl).path("admin").path("realms")
+                         .path(realm).path("users").path("profile").request("application/json")
+                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + kc.tokenManager().getAccessTokenString()).get()) {
+                if (response.getStatus() != 200) throw new IllegalStateException("Registration profile unavailable");
+                JsonNode profile = new ObjectMapper().readTree(response.readEntity(String.class));
+                int markers = 0;
+                for (JsonNode attribute : profile.path("attributes")) {
+                    if (!REGISTRATION_MARKER.equals(attribute.path("name").asText())) continue;
+                    markers++;
+                    JsonNode permissions = attribute.path("permissions");
+                    if (!adminOnly(permissions.path("view")) || !adminOnly(permissions.path("edit"))) {
+                        throw new IllegalStateException("Registration marker permissions mismatch");
+                    }
+                }
+                if (markers != 1) throw new IllegalStateException("Registration marker missing or duplicated");
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException("Registration profile unreadable");
+            }
+        }
+    }
+
+    private static boolean adminOnly(JsonNode roles) {
+        return roles.isArray() && roles.size() == 1 && "admin".equals(roles.get(0).asText());
+    }
 
     private Keycloak getKeycloakInstance() {
         if (adminUsername.isBlank() || adminPassword.isBlank()) {
@@ -125,12 +167,25 @@ public class KeycloakService implements Remote {
         }
     }
 
-    @Override public void enable(String id) {
+    @Override public void enable(String id) { enableInternal(id, null); }
+
+    @Override public void enableOwned(RemoteUser expected) { enableInternal(expected.id(), expected); }
+
+    private void enableInternal(String id, RemoteUser expected) {
         try (Keycloak kc = getKeycloakInstance()) {
             var resource = kc.realm(realm).users().get(id);
             // Preserve the profile fields/marker; a managed user profile can require
             // username and email even when changing only the enabled state.
             UserRepresentation existing = resource.toRepresentation();
+            if (expected != null) {
+                List<String> marker = existing.getAttributes() == null ? null : existing.getAttributes().get(REGISTRATION_MARKER);
+                if (!id.equals(existing.getId()) || !expected.username().equalsIgnoreCase(existing.getUsername())
+                        || !expected.email().equalsIgnoreCase(existing.getEmail())
+                        || marker == null || marker.size() != 1 || !expected.marker().equals(marker.get(0))
+                        || !Boolean.FALSE.equals(existing.isEnabled())) {
+                    throw new IllegalStateException("Enable ownership changed");
+                }
+            }
             UserRepresentation update = new UserRepresentation();
             update.setUsername(existing.getUsername());
             update.setEmail(existing.getEmail());

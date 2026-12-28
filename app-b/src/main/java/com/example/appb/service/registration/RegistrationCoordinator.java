@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Registration saga. All writes in a locked callback commit together; the
@@ -23,11 +24,13 @@ public final class RegistrationCoordinator {
 
     public interface Remote {
         String target();
+        default void checkReady() {}
         String createDisabled(Attempt attempt, String password);
         List<RemoteUser> findExact(String username);
         RemoteUser get(String id); // null only for a confirmed 404
         void delete(String id);
         void enable(String id);
+        default void enableOwned(RemoteUser expected) { enable(expected.id()); }
     }
 
     public interface Store {
@@ -57,14 +60,24 @@ public final class RegistrationCoordinator {
     private final Store store;
     private final Remote remote;
     private final String owner;
+    private final boolean exclusiveRemoteWrites;
 
     public RegistrationCoordinator(Store store, Remote remote, String owner) {
+        this(store, remote, owner, false);
+    }
+
+    /** Enable destructive/repeated writes only when external write isolation is enforced. */
+    public RegistrationCoordinator(Store store, Remote remote, String owner, boolean exclusiveRemoteWrites) {
         this.store = Objects.requireNonNull(store);
         this.remote = Objects.requireNonNull(remote);
         this.owner = Objects.requireNonNull(owner);
+        this.exclusiveRemoteWrites = exclusiveRemoteWrites;
     }
 
     public String register(String username, String email, String password, String passwordHash) {
+        try { remote.checkReady(); } catch (RuntimeException e) {
+            throw new RegistrationFailure("注册暂不可用，请联系管理员检查注册配置");
+        }
         UUID id = UUID.randomUUID();
         Attempt intent = new Attempt(id, UUID.randomUUID(), owner, remote.target(), username, email,
                 State.CREATING, null, 0, null);
@@ -134,14 +147,24 @@ public final class RegistrationCoordinator {
     private Attempt reconcile(UUID id, boolean dueOnly) {
         // Persist the discovered ID before the first DELETE. A lost DELETE response
         // can then be retried by ID and confirmed via 404, even after a restart.
-        Attempt first = store.locked(id, tx -> !dueOnly || tx.due() ? reconcileLocked(tx) : tx.attempt());
+        AtomicBoolean activationPrepared = new AtomicBoolean();
+        Attempt first = store.locked(id, tx -> !dueOnly || tx.due()
+                ? reconcileLocked(tx, activationPrepared) : tx.attempt());
+        if (activationPrepared.get()) {
+            // The dispatch marker has committed before the first remote enable. Only
+            // the caller that prepared it may perform the first write.
+            return store.locked(id, tx -> tx.attempt().state() == State.LOCAL_COMMITTED
+                    && "ENABLE_DISPATCHED".equals(tx.attempt().error())
+                    && sameTarget(tx.attempt()) ? activate(tx, true, new AtomicBoolean()) : tx.attempt());
+        }
         if (first.state() == State.COMPENSATING && first.retries() == 0) {
-            return store.locked(id, tx -> !dueOnly || tx.due() ? reconcileLocked(tx) : tx.attempt());
+            return store.locked(id, tx -> !dueOnly || tx.due()
+                    ? reconcileLocked(tx, new AtomicBoolean()) : tx.attempt());
         }
         return first;
     }
 
-    private Attempt reconcileLocked(Locked tx) {
+    private Attempt reconcileLocked(Locked tx, AtomicBoolean activationPrepared) {
         Attempt a = tx.attempt();
         if (a.state() != State.CREATING && a.state() != State.COMPENSATING
                 && a.state() != State.LOCAL_COMMITTED) return a;
@@ -150,7 +173,7 @@ public final class RegistrationCoordinator {
         return switch (a.state()) {
             case CREATING -> discover(tx);
             case COMPENSATING -> compensate(tx);
-            case LOCAL_COMMITTED -> activate(tx);
+            case LOCAL_COMMITTED -> activate(tx, false, activationPrepared);
             default -> a;
         };
     }
@@ -179,8 +202,10 @@ public final class RegistrationCoordinator {
     private Attempt compensate(Locked tx) {
         Attempt a = tx.attempt();
         if (a.remoteId() == null || tx.linked(a.remoteId())) return review(tx, "LOCAL_LINK_EXISTS_OR_ID_MISSING");
+        if (!exclusiveRemoteWrites) return review(tx, "DELETE_REQUIRES_EXCLUSIVE_WRITES");
         RemoteUser u;
         try {
+            remote.checkReady();
             u = remote.get(a.remoteId());
         } catch (RuntimeException failure) {
             return retry(tx, "DELETE_LOOKUP_FAILED");
@@ -197,7 +222,7 @@ public final class RegistrationCoordinator {
         return tx.move(State.COMPENSATED, a.remoteId(), 0, null, 0);
     }
 
-    private Attempt activate(Locked tx) {
+    private Attempt activate(Locked tx, boolean firstDispatch, AtomicBoolean prepared) {
         Attempt a = tx.attempt();
         // Never delete after local COMMIT, not even if enable fails.
         if (a.remoteId() == null || !tx.localMatches(a.remoteId())) return review(tx, "COMMITTED_LOCAL_LINK_MISSING");
@@ -205,21 +230,35 @@ public final class RegistrationCoordinator {
         try {
             u = remote.get(a.remoteId());
         } catch (RuntimeException failure) {
-            return retry(tx, "ENABLE_LOOKUP_FAILED");
+            return retry(tx, a.error() != null && a.error().startsWith("ENABLE_DISPATCHED")
+                    ? "ENABLE_DISPATCHED_LOOKUP_FAILED" : "ENABLE_LOOKUP_FAILED");
         }
         if (u == null || !a.remoteId().equals(u.id()) || !owned(a, u) || u.enabled() == null) {
             return review(tx, "ENABLE_OWNERSHIP_UNPROVEN");
         }
         if (!u.enabled()) {
+            boolean dispatched = a.error() != null && a.error().startsWith("ENABLE_DISPATCHED");
+            if (!firstDispatch) {
+                if (dispatched && !exclusiveRemoteWrites) {
+                    // A successful but unacknowledged enable may have been followed by
+                    // an external administrative disable. Never undo it by default.
+                    if (!tx.due()) return a;
+                    return review(tx, "ENABLE_OUTCOME_UNPROVEN");
+                }
+                prepared.set(true);
+                return tx.move(State.LOCAL_COMMITTED, a.remoteId(), a.retries(),
+                        "ENABLE_DISPATCHED", 120);
+            }
             try {
-                remote.enable(u.id());
+                remote.checkReady();
+                remote.enableOwned(u);
                 RemoteUser confirmed = remote.get(u.id());
                 if (!owned(a, confirmed) || !u.id().equals(confirmed.id())
                         || !Boolean.TRUE.equals(confirmed.enabled())) {
-                    return retry(tx, "ENABLE_NOT_CONFIRMED");
+                    return retry(tx, "ENABLE_DISPATCHED_NOT_CONFIRMED");
                 }
             } catch (RuntimeException failure) {
-                return retry(tx, "ENABLE_FAILED");
+                return retry(tx, "ENABLE_DISPATCHED_FAILED");
             }
         }
         return tx.move(State.COMPLETED, a.remoteId(), 0, null, 0);
