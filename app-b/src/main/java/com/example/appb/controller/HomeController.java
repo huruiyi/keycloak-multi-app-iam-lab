@@ -98,6 +98,8 @@ public class HomeController {
         model.addAttribute("email", user.getEmail());
         model.addAttribute("name", user.getFullName());
         model.addAttribute("app", "App B");
+        model.addAttribute("accessHost", request.getServerName());
+        model.addAttribute("accessPort", request.getServerPort());
         model.addAttribute("debugInfo", debugInfo);
 
         return "home";

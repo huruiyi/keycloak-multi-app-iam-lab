@@ -2,7 +2,7 @@
 
 项目现行注册指南及分阶段实际测试记录统一维护于 [用户注册指南.md](用户注册指南.md)。
 
-双版本真实隔离验收：
+Keycloak 26.8.4 隔离验收：
 
 ```bash
 bash scripts/test-registration-matrix.sh

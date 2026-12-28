@@ -17,14 +17,11 @@ services:
       - ../postgres:/lab-schema:ro
     networks: [lab]
   keycloak:
-    image: quay.io/keycloak/keycloak:${KEYCLOAK_LAB_VERSION:-23.0.0}
+    image: quay.io/keycloak/keycloak:26.8.4
     command: ["start-dev", "--import-realm"]
     environment:
-      KC_FEATURES:  # Inherit only when the runner enables a version-specific feature.
       KC_BOOTSTRAP_ADMIN_USERNAME: regadmin
       KC_BOOTSTRAP_ADMIN_PASSWORD: regadmin-only-password
-      KEYCLOAK_ADMIN: regadmin
-      KEYCLOAK_ADMIN_PASSWORD: regadmin-only-password
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_lab
       KC_DB_USERNAME: reglab

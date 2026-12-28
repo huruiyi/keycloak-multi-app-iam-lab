@@ -47,7 +47,7 @@
 - **Java**: 21
 - **Spring Security**: OAuth 2.0 / OpenID Connect
 - **Thymeleaf**: 模板引擎
-- **Keycloak**: 26.5.2 (身份认证服务器)
+- **Keycloak**: 26.8.4 (身份认证服务器)
 - **Maven**: 项目管理工具
 
 ## 项目结构
@@ -108,6 +108,8 @@ docker compose --env-file tmp/domains.env -f infrastructure/local/compose.yml ps
 
 本地环境需要空闲端口 80、11000、21000、18081 和 15433。已有服务占用这些端口时可直接使用现有入口。[Nginx 配置](infrastructure/nginx/docker-domains.conf) 将两个域名分别转发到 bridge 的 11000 和 21000 端口，保留原始 Host。[Keycloak 控制台](http://127.0.0.1:18081/admin/) 使用账号 `regadmin` 和本地环境文件中的管理员密码。
 
+个人主页的“应用信息”显示当前请求的域名和端口。例如，通过 `http://appa.tbk.com/` 访问时显示 `appa.tbk.com` 和 `80`，通过 `http://127.0.0.1:11000/` 访问时显示 `127.0.0.1` 和 `11000`。Nginx 向应用转发浏览器的 Host，包括显式端口。
+
 首次启动导入 [fairy.vip Realm](infrastructure/local/realm.json)，随后 profile 服务配置注册属性并以 0 退出。登录回调路径为 `/login/oauth2/code/keycloak`，退出回调路径为 `/logout-success`。两个客户端各自允许本应用的域名和直接访问地址。后端登出通知使用 Docker 网络内的 `bridge:11000` 和 `bridge:21000`。已有 Realm 请在客户端设置中同步相应 URI，并核对凭据。
 
 使用 IP 入口时，可在 `tmp/domains.env` 中设置 `APP_A_PUBLIC_URL=http://127.0.0.1:11000` 和 `APP_B_PUBLIC_URL=http://127.0.0.1:21000` 后重新执行 Compose。使用本机 Java 进程时，在各进程内设置 `OTHER_APP_URL` 为对方的浏览器访问地址，例如 App A 使用 `http://localhost:20000`。地址末尾省略斜杠。
@@ -120,7 +122,7 @@ docker compose --env-file tmp/domains.env -f infrastructure/local/compose.yml ps
 
 1. **JDK 21**
 2. **Maven 3.6+**
-3. **Keycloak 26.5.2** (运行在 http://localhost:8080)
+3. **Keycloak 26.8.4** (运行在 http://localhost:8080)
 4. 管理员权限（用于修改 hosts 文件）
 
 ### 1. 配置 Hosts 文件
@@ -286,7 +288,8 @@ LogoutTokenJwtDecoder 验证签名、签发方、受众、时间与事件，拒�
 ### 自动回归
 
 - JDK 21 下执行 mvn clean test 和 mvn clean package。注册表单和退出单测无需访问外部服务。
-- 注册集成验收只允许使用独立 Compose 项目：`bash scripts/test-registration-matrix.sh`（Keycloak 23.0.0 / 26.5.2，每版独立证据与新卷）；单版使用 `bash scripts/test-registration-isolated.sh`。新 PostgreSQL 数据卷与 Keycloak 测试 Realm，使用 Maven 3.10.2 / Temurin 21 完整构建并执行两应用真实并发注册；不会连接日常数据库。PostgresIT 及 RegistrationIsolatedTest 仅在容器设置 REGISTRATION_ISOLATED_TEST=1 时运行，使用随机新 schema，验证独立事务提交和补偿；不再依赖外层回滚。详见[用户注册指南](docs/用户注册指南.md)。
+- 运行 `bash scripts/test-registration-matrix.sh`，在独立 Compose 项目中完整验收 Keycloak 26.8.4。每次新建 PostgreSQL 卷、测试 Realm 和证据目录。Maven 3.10.2 / Temurin 21 构建两个应用并执行并发注册、补偿、重启恢复和双向 SSO/SLO 检查。退出码及原始日志保存在 `registration-matrix-evidence/<运行标识>/`。详见[用户注册指南](docs/用户注册指南.md)。
+- 浏览器验收默认访问 localhost 的 10000 和 20000 端口。验证 Docker 域名或其他入口时，设置 `SSO_TEST_APP_A_URL` 和 `SSO_TEST_APP_B_URL` 为两个浏览器入口；脚本会对照地址栏核对登录后显示的域名和端口。
 - 启动两个应用后设置 SSO_TEST_USERNAME 和 SSO_TEST_PASSWORD，使用无强制更新操作的专用测试用户。执行 pnpm install --frozen-lockfile、pnpm exec playwright install chromium、pnpm test，检查两个方向的免登录、退出、另一应用首次请求重定向和刷新。真实 GitHub 登录单独验证。
 - /api/session/status 显示是否登录，会话标识已隐藏。排查时避免记录 Cookie、请求正文或令牌。
 

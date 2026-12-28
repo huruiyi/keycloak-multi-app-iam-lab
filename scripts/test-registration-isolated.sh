@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version="${KEYCLOAK_LAB_VERSION:-23.0.0}"
-case "$version" in
-  23.0.0) export KC_FEATURES=declarative-user-profile ;;
-  26.5.2) unset KC_FEATURES ;;
-  *) echo "Unsupported isolated Keycloak server version"; exit 2 ;;
-esac
-export KEYCLOAK_LAB_VERSION="$version"
+version=26.8.4
+if [[ "${KEYCLOAK_LAB_VERSION:-$version}" != "$version" ]]; then
+  echo "The registration lab requires Keycloak $version" >&2
+  exit 2
+fi
 project="registration-lab-$(date +%s)-$$-$RANDOM"
 # Do not accept overrides from a deployment Compose file, environment file or project.
 compose=(docker compose --env-file /dev/null -p "$project" -f infrastructure/registration-lab/compose.yml)

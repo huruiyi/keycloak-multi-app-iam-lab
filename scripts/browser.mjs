@@ -5,7 +5,10 @@ const { SSO_TEST_USERNAME, SSO_TEST_PASSWORD } = process.env;
 assert(SSO_TEST_USERNAME && SSO_TEST_PASSWORD, '请设置双应用测试账户');
 const browser = await chromium.launch();
 try {
-  const origins = ['http://localhost:10000', 'http://localhost:20000'];
+  const origins = [
+    process.env.SSO_TEST_APP_A_URL || 'http://localhost:10000',
+    process.env.SSO_TEST_APP_B_URL || 'http://localhost:20000',
+  ].map((url) => new URL(url).origin);
   for (const o of origins) {
     for (let i = 0; i < 40; i++) {
       if (
@@ -40,6 +43,15 @@ try {
     for (const o of origins) {
       const tab = await ctx.newPage();
       await tab.goto(o + '/home');
+      const address = new URL(tab.url());
+      const info = tab.locator('.info-card').filter({ has: tab.getByRole('heading', { name: '应用信息' }) });
+      assert.equal(
+        await info.locator('p').filter({ hasText: '域名:' }).locator('span').innerText(),
+        address.hostname,
+      );
+      const port = address.port || (address.protocol === 'https:' ? '443' : '80');
+      assert.equal(await info.locator('p').filter({ hasText: '端口:' }).locator('span').innerText(), port);
+      console.log('PASS 应用信息', address.hostname, port);
       for (const visit of [() => tab.reload(), () => (o === first ? a : b).reload()]) {
         assert.equal(tab.url(), o + '/home');
         await visit();
