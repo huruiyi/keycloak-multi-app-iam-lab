@@ -35,6 +35,7 @@ public class SecurityConfig {
                                                 "/error",
                                                 "/webjars/**",
                                                 "/js/**",
+                                                "/css/lab.css",
                                                 "/logout",
                                                 "/logout-success",
                                                 "/logout/connect/back-channel/keycloak",

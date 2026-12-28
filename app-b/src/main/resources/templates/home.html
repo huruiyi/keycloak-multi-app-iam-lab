@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<html class="home-page" lang="zh-CN" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,7 +10,7 @@
 	<!-- 移除立即跳转的JavaScript，改为更安全的检查 -->
 	<script th:if="${username == null}" src="/js/home.js"></script>
 </head>
-<body>
+<body class="app-b dashboard">
 <nav class="navbar" aria-label="应用切换" th:if="${username != null}">
 	<div class="container">
 		<div class="nav-apps">
@@ -29,12 +29,13 @@
 
 <div class="container" th:if="${username != null}">
 	<div class="welcome-card">
-		<p>🎉 登录成功！您已成功通过 Keycloak 单点登录系统认证。</p>
+		<h1>App B 个人主页</h1>
+		<p>已通过 Keycloak 登录。</p>
 	</div>
 
 	<div class="info-grid">
 		<div class="info-card">
-			<h3>👤 用户信息</h3>
+			<h3>用户信息</h3>
 			<p>
 				<strong>用户名:</strong>
 				<span th:text="${username}"></span>
@@ -50,7 +51,7 @@
 		</div>
 
 		<div class="info-card">
-			<h3>🌐 应用信息</h3>
+			<h3>应用信息</h3>
 			<p>
 				<strong>当前应用:</strong>
 				<span th:text="${app}"></span>
@@ -77,55 +78,25 @@
 	</div>
 
 	<!-- 调试信息面板 -->
-	<div class="info-card" th:if="${debugInfo}" style="background: #f8f9fa; border-left: 4px solid #007bff; margin-top: 20px;">
-		<h3>🔍 认证调试信息</h3>
-		<div style="font-family: monospace; font-size: 12px; text-align: left;">
-			<p>
-				<strong>认证状态:</strong>
-				<span th:text="${debugInfo.authenticated ? '✅ 已认证' : '❌ 未认证'}" style="color: green;"></span>
-			</p>
-			<p>
-				<strong>当前时间:</strong>
-				<span th:text="${debugInfo.timestamp}"></span>
-			</p>
-			<p>
-				<strong>会话ID:</strong>
-				<span th:text="${debugInfo.sessionId}"></span>
-			</p>
-			<p>
-				<strong>会话创建时间:</strong>
-				<span th:text="${debugInfo.sessionCreationTime}"></span>
-			</p>
-			<p>
-				<strong>会话最后访问:</strong>
-				<span th:text="${debugInfo.sessionLastAccessTime}"></span>
-			</p>
-			<p>
-				<strong>会话是否新建:</strong>
-				<span th:text="${debugInfo.sessionIsNew}"></span>
-			</p>
-			<p th:if="${debugInfo['username'] != null}">
-				<strong>用户名:</strong>
-				<span th:text="${debugInfo['username']}"></span>
-			</p>
-			<p th:if="${debugInfo['userId'] != null}">
-				<strong>用户ID:</strong>
-				<span th:text="${debugInfo['userId']}"></span>
-			</p>
-			<p th:if="${debugInfo['tokenIssuedAt'] != null}">
-				<strong>Token 签发时间:</strong>
-				<span th:text="${debugInfo['tokenIssuedAt']}"></span>
-			</p>
-			<p th:if="${debugInfo['tokenExpiresAt'] != null}">
-				<strong>Token 过期时间:</strong>
-				<span th:text="${debugInfo['tokenExpiresAt']}"></span>
-			</p>
-			<p th:if="${debugInfo['error'] != null}" style="color: red;">
-				<strong>错误:</strong>
-				<span th:text="${debugInfo['error']}"></span>
-			</p>
-		</div>
-	</div>
+	<details open class="info-card" th:if="${debugInfo}">
+        <summary>认证调试信息</summary>
+        <div class="debug-scroll" tabindex="0" role="region" aria-label="认证调试信息表">
+            <table class="debug-table" aria-label="认证调试信息">
+                <thead><tr>
+                    <th scope="col">字段</th>
+                    <th scope="col">原始值（时间为 UTC）</th>
+                    <th scope="col">北京时间 CST（UTC+8）</th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="row : ${debugInfo}">
+                        <th scope="row" th:text="${row.field}"></th>
+                        <td th:text="${row.value}"></td>
+                        <td th:text="${row.cst}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </details>
 </div>
 
 <div class="container" th:if="${username == null}" style="text-align: center; padding: 100px 0;">

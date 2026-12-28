@@ -1,123 +1,40 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>App A - 欢迎页</title>
-    <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            margin: 0;
-        }
-        .container {
-            background: white;
-            padding: 40px;
-            border-radius: 10px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-            text-align: center;
-            max-width: 500px;
-        }
-        h1 {
-            color: #667eea;
-            margin-bottom: 20px;
-        }
-        p {
-            color: #666;
-            line-height: 1.6;
-            margin-bottom: 30px;
-        }
-        .btn {
-            display: inline-block;
-            padding: 12px 30px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            text-decoration: none;
-            border-radius: 5px;
-            font-weight: bold;
-            transition: transform 0.2s;
-            margin: 5px;
-        }
-        .btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
-        }
-        .btn.secondary {
-	        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        }
-        .btn.secondary:hover {
-            box-shadow: 0 5px 15px rgba(240, 147, 251, 0.4);
-        }
-        .app-info {
-            background: #f8f9fa;
-            padding: 15px;
-            border-radius: 5px;
-            margin-top: 20px;
-            font-size: 14px;
-            color: #666;
-        }
-        .welcome-back {
-            background: #d4edda;
-            border: 1px solid #c3e6cb;
-            color: #155724;
-            padding: 15px;
-            border-radius: 5px;
-            margin-bottom: 20px;
-        }
-        .app-links {
-            margin-top: 20px;
-        }
-    </style>
+    <link rel="stylesheet" href="/css/lab.css">
     <script src="/js/index.js"></script>
 </head>
-<body>
-    <div class="container">
-        <!-- 未登录状态 -->
-        <div th:if="${!authenticated}">
-            <h1>🚀 欢迎使用 App A</h1>
-            <p>这是一个基于Keycloak单点登录的演示应用。登录后，您可以在App A和App B之间无缝切换，无需重复认证。</p>
-            <div style="margin-top: 20px;">
-                <a href="/oauth2/authorization/keycloak" class="btn">通过 Keycloak 登录</a>
-                <a href="/users/register" class="btn secondary">注册新账户</a>
+<body class="app-a entry">
+    <main class="container">
+        <div class="art" aria-hidden="true"><span>A</span></div>
+        <section class="entry-content">
+            <div th:if="${!authenticated}">
+                <h1>登录 App A</h1>
+                <p>使用同一个账户访问 App A 和 App B。</p>
+                <div class="actions">
+                    <a href="/oauth2/authorization/keycloak" class="btn">通过 Keycloak 登录</a>
+                    <a href="/users/register" class="btn secondary">注册新账户</a>
+                </div>
             </div>
-            <p style="margin-top: 20px; font-size: 14px; color: #666;">
-                还没有账户？点击"注册新账户"创建一个，注册后可在所有应用中使用！
-            </p>
-        </div>
-
-        <!-- 已登录状态 -->
-        <div th:if="${authenticated}">
-            <h1>🎉 欢迎回来！</h1>
-            <div class="welcome-back">
-                <p><strong>您已成功登录</strong></p>
-                <p>用户名: <span th:text="${username}"></span></p>
+            <div th:if="${authenticated}">
+                <h1>欢迎回来</h1>
+                <p>已登录账户 <strong th:text="${username}"></strong></p>
+                <div class="actions">
+                    <a href="/home" class="btn">进入 App A</a>
+                    <a th:href="${otherAppUrl} + '/home'" class="btn secondary">切换到 App B</a>
+                </div>
+                <details><summary>会话诊断</summary>
+                    <div class="actions">
+                        <button type="button" onclick="testSessionStatus()">测试会话状态</button>
+                        <button type="button" onclick="clearLogoutSignals()">清理退出信号</button>
+                    </div>
+                    <pre id="debug-output"></pre>
+                </details>
             </div>
-            <p>您可以直接进入应用主页，或者切换到其他应用。</p>
-            
-            <div class="app-links">
-                <a href="/home" class="btn">进入 App A 主页</a>
-                <a href="http://appb.tbk.com/home" th:href="${otherAppUrl} + '/home'" class="btn secondary">跳转到 App B</a>
-            </div>
-            
-            <!-- 调试信息 -->
-            <div style="margin-top: 20px; padding: 10px; background: #f8f9fa; border-radius: 5px; font-size: 12px;">
-                <p><strong>调试信息:</strong></p>
-                <button onclick="testSessionStatus()" style="margin: 5px; padding: 5px 10px;">测试会话状态</button>
-                <button onclick="clearLogoutSignals()" style="margin: 5px; padding: 5px 10px;">清理退出信号</button>
-                <div id="debug-output" style="margin-top: 10px; font-family: monospace; white-space: pre-wrap;"></div>
-            </div>
-        </div>
-
-        <div class="app-info">
-            <p><strong>应用信息:</strong></p>
-            <p>应用名称: App A<br>
-            端口: 10000<br>
-            域名: appa.tbk.com</p>
-        </div>
-    </div>
+        </section>
+    </main>
 </body>
 </html>

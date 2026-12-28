@@ -15,12 +15,32 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
 @Controller
 public class HomeController {
+
+    public record DebugRow(String field, String value, String cst) {
+        private static final DateTimeFormatter UTC = DateTimeFormatter
+                .ofPattern("yyyy-MM-dd HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC);
+        private static final DateTimeFormatter CHINA = DateTimeFormatter
+                .ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.of("Asia/Shanghai"));
+
+        static DebugRow value(String field, String value) {
+            return new DebugRow(field, value, "—");
+        }
+
+        static DebugRow time(String field, Instant instant) {
+            return new DebugRow(field, UTC.format(instant), CHINA.format(instant));
+        }
+    }
 
     private final String otherAppUrl;
 
@@ -49,38 +69,30 @@ public class HomeController {
     @GetMapping("/home")
     public String home(
             @AuthenticationPrincipal OidcUser user, Model model, HttpServletRequest request) {
-        long timestamp = System.currentTimeMillis();
-        String sessionId = "已隐藏";
-
-        // 调试信息添加到模型
-        Map<String, Object> debugInfo = new HashMap<>();
-        debugInfo.put("timestamp", new Date(timestamp));
-        debugInfo.put("sessionId", sessionId);
-        debugInfo.put("sessionCreationTime", new Date(request.getSession().getCreationTime()));
-        debugInfo.put(
-                "sessionLastAccessTime", new Date(request.getSession().getLastAccessedTime()));
-        debugInfo.put("sessionIsNew", request.getSession().isNew());
-        debugInfo.put("authenticated", user != null);
-
-        // 强制检查用户认证状态
         if (user == null) {
-            debugInfo.put("error", "用户未认证但访问了受保护页面");
-            model.addAttribute("debugInfo", debugInfo);
             return "redirect:/oauth2/authorization/keycloak";
         }
 
-        Instant issuedAt = user.getIssuedAt();
-        Instant expiresAt = user.getExpiresAt();
-
-        if (issuedAt != null) {
-            debugInfo.put("tokenIssuedAt", Date.from(issuedAt));
+        var session = request.getSession();
+        List<DebugRow> debugInfo = new ArrayList<>();
+        debugInfo.add(DebugRow.value("认证状态", "已认证"));
+        debugInfo.add(DebugRow.time("当前时间", Instant.now()));
+        debugInfo.add(DebugRow.value("会话 ID", "已隐藏"));
+        debugInfo.add(DebugRow.time("会话创建时间", Instant.ofEpochMilli(session.getCreationTime())));
+        debugInfo.add(DebugRow.time("会话最后访问", Instant.ofEpochMilli(session.getLastAccessedTime())));
+        debugInfo.add(DebugRow.value("会话是否新建", Boolean.toString(session.isNew())));
+        if (user.getPreferredUsername() != null) {
+            debugInfo.add(DebugRow.value("用户名", user.getPreferredUsername()));
         }
-        if (expiresAt != null) {
-            debugInfo.put("tokenExpiresAt", Date.from(expiresAt));
+        if (user.getSubject() != null) {
+            debugInfo.add(DebugRow.value("用户 ID", user.getSubject()));
         }
-
-        debugInfo.put("username", user.getPreferredUsername());
-        debugInfo.put("userId", user.getSubject());
+        if (user.getIssuedAt() != null) {
+            debugInfo.add(DebugRow.time("Token 签发时间", user.getIssuedAt()));
+        }
+        if (user.getExpiresAt() != null) {
+            debugInfo.add(DebugRow.time("Token 过期时间", user.getExpiresAt()));
+        }
 
         model.addAttribute("username", user.getPreferredUsername());
         model.addAttribute("email", user.getEmail());
