@@ -22,5 +22,9 @@ public interface RegistrationAttemptMapper {
                     @Param("passwordHash") String passwordHash, @Param("remoteId") String remoteId);
     int move(@Param("id") String id, @Param("state") String state, @Param("remoteId") String remoteId,
              @Param("retries") int retries, @Param("error") String error, @Param("delay") long delay);
+    int recordReviewEvent(@Param("id") String id, @Param("finding") String finding);
+    int observeReview(@Param("id") String id, @Param("finding") String finding, @Param("remoteId") String remoteId);
+    List<String> reviewDueIds(@Param("owner") String owner);
+    List<Map<String,Object>> stateCounts(@Param("owner") String owner);
     List<String> dueIds(@Param("owner") String owner);
 }

@@ -15,7 +15,9 @@ CREATE TABLE IF NOT EXISTS registration_attempt (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    recovery_claim_until TIMESTAMPTZ
+    recovery_claim_until TIMESTAMPTZ,
+    review_observation VARCHAR(100),
+    review_checked_at TIMESTAMPTZ
 );
 -- One unresolved reservation per identity in the local DB (also works when A/B share it).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_pending_username
@@ -27,3 +29,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_pending_email
 CREATE INDEX IF NOT EXISTS idx_registration_recovery
     ON registration_attempt (app_owner, next_attempt_at)
     WHERE state IN ('RESERVED','CREATING','COMPENSATING','LOCAL_COMMITTED');
+
+CREATE TABLE IF NOT EXISTS registration_review_event (
+    event_id BIGSERIAL PRIMARY KEY,
+    attempt_id UUID NOT NULL REFERENCES registration_attempt(attempt_id),
+    event_code VARCHAR(100) NOT NULL,
+    actor TEXT NOT NULL,
+    observed_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS idx_registration_review_event_attempt ON registration_review_event(attempt_id,observed_at);
+CREATE INDEX IF NOT EXISTS idx_registration_review_due ON registration_attempt(app_owner,next_attempt_at)
+    WHERE state='REVIEW_REQUIRED';

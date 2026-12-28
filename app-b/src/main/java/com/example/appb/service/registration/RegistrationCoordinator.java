@@ -39,6 +39,7 @@ public final class RegistrationCoordinator {
         Attempt find(UUID id); // side-effect-free durable lookup, null only if absent
         <T> T locked(UUID id, Function<Locked, T> action);
         List<UUID> due(String owner);
+        List<UUID> reviewDue(String owner);
     }
 
     public interface Locked {
@@ -48,6 +49,7 @@ public final class RegistrationCoordinator {
         boolean due();
         void insertLocal(String remoteId, String passwordHash);
         Attempt move(State state, String remoteId, int retries, String error, long delaySeconds);
+        void observeReview(String finding, String verifiedRemoteId);
     }
 
     /** Only throw when the adapter can prove that no create request was dispatched. */
@@ -205,6 +207,33 @@ public final class RegistrationCoordinator {
     }
 
     public List<UUID> due() { return store.due(owner); }
+    public List<UUID> reviewDue() { return store.reviewDue(owner); }
+
+    /** Low-frequency read-only remote reconciliation. Never creates, enables or deletes. */
+    public String inspectReview(UUID id) {
+        return store.locked(id, tx -> {
+            Attempt a = tx.attempt();
+            if (a.state()!=State.REVIEW_REQUIRED) return "NOT_IN_REVIEW";
+            if (!sameTarget(a)) { tx.observeReview("TARGET_MISMATCH",null);return "TARGET_MISMATCH"; }
+            String finding;
+            String verifiedId=null;
+            try {
+                var matches=remote.findExact(a.username()).stream().filter(u->owned(a,u)).toList();
+                if (matches.size()!=1) finding=matches.isEmpty()?"NO_OWNED_MATCH":"MULTIPLE_OWNED_MATCHES";
+                else {
+                    RemoteUser u=matches.get(0);
+                    if (a.remoteId()!=null && !a.remoteId().equals(u.id())) finding="REMOTE_ID_MISMATCH";
+                    else {
+                        verifiedId=u.id();
+                        finding=tx.linked(u.id())?"OWNED_LOCAL_LINK":Boolean.FALSE.equals(u.enabled())
+                                ?"OWNED_DISABLED_UNLINKED":"OWNED_NOT_DISABLED_UNLINKED";
+                    }
+                }
+            } catch(RuntimeException ex) { finding="LOOKUP_FAILED"; }
+            tx.observeReview(finding,verifiedId);
+            return finding;
+        });
+    }
 
     public Attempt reconcile(UUID id) {
         return reconcile(id, false);
@@ -274,18 +303,20 @@ public final class RegistrationCoordinator {
     private Attempt compensate(Locked tx) {
         Attempt a = tx.attempt();
         if (a.remoteId() == null || tx.linked(a.remoteId())) return review(tx, "LOCAL_LINK_EXISTS_OR_ID_MISSING");
-        if (!exclusiveRemoteWrites) return review(tx, "DELETE_REQUIRES_EXCLUSIVE_WRITES");
         RemoteUser u;
         try {
             remote.checkReady();
             u = remote.get(a.remoteId());
         } catch (RuntimeException failure) {
-            return retry(tx, "DELETE_LOOKUP_FAILED");
+            return retry(tx, a.error() != null && a.error().startsWith("MANUAL_CONFIRM_ONLY")
+                    ? "MANUAL_CONFIRM_ONLY_LOOKUP_FAILED" : "DELETE_LOOKUP_FAILED");
         }
         if (u == null) return tx.move(State.COMPENSATED, a.remoteId(), 0, null, 0);
         if (!a.remoteId().equals(u.id()) || !owned(a, u) || !Boolean.FALSE.equals(u.enabled())) {
             return review(tx, "DELETE_OWNERSHIP_UNPROVEN");
         }
+        if (!exclusiveRemoteWrites || (a.error() != null && a.error().startsWith("MANUAL_CONFIRM_ONLY")))
+            return review(tx, "DELETE_REQUIRES_EXCLUSIVE_WRITES_OR_CONFIRMATION");
         try {
             remote.delete(u.id());
         } catch (RuntimeException failure) {
@@ -302,7 +333,9 @@ public final class RegistrationCoordinator {
         try {
             u = remote.get(a.remoteId());
         } catch (RuntimeException failure) {
-            return retry(tx, a.error() != null && a.error().startsWith("ENABLE_DISPATCHED")
+            return retry(tx, a.error() != null && a.error().startsWith("ENABLE_DISPATCHED_MANUAL_CONFIRM_ONLY")
+                    ? "ENABLE_DISPATCHED_MANUAL_CONFIRM_ONLY_LOOKUP_FAILED"
+                    : a.error() != null && a.error().startsWith("ENABLE_DISPATCHED")
                     ? "ENABLE_DISPATCHED_LOOKUP_FAILED" : "ENABLE_LOOKUP_FAILED");
         }
         if (u == null || !a.remoteId().equals(u.id()) || !owned(a, u) || u.enabled() == null) {
@@ -311,6 +344,8 @@ public final class RegistrationCoordinator {
         if (!u.enabled()) {
             boolean dispatched = a.error() != null && a.error().startsWith("ENABLE_DISPATCHED");
             if (!firstDispatch) {
+                if (a.error() != null && a.error().startsWith("ENABLE_DISPATCHED_MANUAL_CONFIRM_ONLY"))
+                    return review(tx, "MANUAL_ENABLE_NOT_CONFIRMED");
                 if (dispatched && !exclusiveRemoteWrites) {
                     // A successful but unacknowledged enable may have been followed by
                     // an external administrative disable. Never undo it by default.

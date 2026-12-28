@@ -58,6 +58,11 @@ public class MybatisRegistrationStore implements Store {
                         throw new IllegalStateException("Unexpected local insert count");
                     }
                 }
+                @Override public void observeReview(String finding, String verifiedRemoteId) {
+                    if (mapper.recordReviewEvent(id.toString(), finding) < 0) throw new IllegalStateException("review event");
+                    if (mapper.observeReview(id.toString(),finding,verifiedRemoteId)!=1)
+                        throw new IllegalStateException("review observation update count");
+                }
                 @Override public Attempt move(State state, String remoteId, int retries, String error, long delay) {
                     if (mapper.move(id.toString(), state.name(), remoteId, retries, error, delay) != 1) {
                         throw new IllegalStateException("Unexpected journal update count");
@@ -81,6 +86,10 @@ public class MybatisRegistrationStore implements Store {
     @Override public Attempt find(UUID id) {
         Map<String,Object> row=mapper.findAttempt(id.toString());
         return row == null ? null : fromRow(id,row);
+    }
+
+    @Override public List<UUID> reviewDue(String owner) {
+        return tx.execute(status -> mapper.reviewDueIds(owner).stream().map(UUID::fromString).toList());
     }
 
     @Override public List<UUID> due(String owner) {

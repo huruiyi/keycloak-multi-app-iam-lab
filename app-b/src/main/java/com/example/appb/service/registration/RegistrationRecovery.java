@@ -1,6 +1,7 @@
 package com.example.appb.service.registration;
 
 import com.example.appb.service.KeycloakService;
+import com.example.appb.mapper.RegistrationAttemptMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
@@ -32,10 +33,12 @@ class RegistrationConfiguration {
 public class RegistrationRecovery {
     private static final Logger log = LoggerFactory.getLogger(RegistrationRecovery.class);
     private final RegistrationCoordinator coordinator;
+    private final RegistrationAttemptMapper mapper;
     private final ExecutorService workers = Executors.newFixedThreadPool(2);
 
-    public RegistrationRecovery(RegistrationCoordinator coordinator) {
+    public RegistrationRecovery(RegistrationCoordinator coordinator, RegistrationAttemptMapper mapper) {
         this.coordinator = coordinator;
+        this.mapper = mapper;
     }
 
     @Scheduled(fixedDelayString = "${registration.recovery-delay-ms:30000}",
@@ -50,6 +53,30 @@ public class RegistrationRecovery {
         } catch (RuntimeException ex) {
             log.error("Registration recovery scan failed: {}", ex.getClass().getSimpleName());
         }
+    }
+
+    @Scheduled(fixedDelayString = "${registration.review-delay-ms:300000}",
+               initialDelayString = "${registration.review-initial-delay-ms:300000}")
+    public void inspectReview() {
+        try {
+            for (UUID id : coordinator.reviewDue()) {
+                try {
+                    String finding=coordinator.inspectReview(id);
+                    log.warn("Registration review observation: attempt={}, finding={}", id, finding);
+                } catch(RuntimeException ex) {
+                    log.warn("Registration review observation failed: attempt={}, errorType={}", id, ex.getClass().getSimpleName());
+                }
+            }
+            // Structured, credential-free gauges available to any log/SQL collector.
+            for (var entry : mapper.stateCounts("app-b")) {
+                String state=String.valueOf(entry.get("state"));
+                long total=((Number)entry.get("total")).longValue();
+                long age=((Number)entry.get("oldest_seconds")).longValue();
+                if ("REVIEW_REQUIRED".equals(state) || age>=600)
+                    log.warn("registration_backlog state={} total={} oldest_seconds={}", state,total,age);
+                else log.info("registration_backlog state={} total={} oldest_seconds={}",state,total,age);
+            }
+        } catch(RuntimeException ex) { log.error("Registration review scan failed: {}",ex.getClass().getSimpleName()); }
     }
 
     private void recover(UUID id) {

@@ -54,4 +54,33 @@
         FROM candidates c WHERE a.attempt_id=c.attempt_id
         RETURNING CAST(a.attempt_id AS text)
     </select>
+    <insert id="recordReviewEvent">
+        INSERT INTO registration_review_event(attempt_id,event_code,actor)
+        SELECT attempt_id, #{finding}, 'AUTO_READ_ONLY'
+        FROM registration_attempt WHERE attempt_id=CAST(#{id} AS uuid)
+          AND state='REVIEW_REQUIRED' AND review_observation IS DISTINCT FROM #{finding}
+    </insert>
+    <update id="observeReview">
+        UPDATE registration_attempt SET review_observation=#{finding}, review_checked_at=clock_timestamp(),
+              keycloak_user_id=COALESCE(keycloak_user_id, #{remoteId,jdbcType=VARCHAR}),
+              next_attempt_at=clock_timestamp()+interval '5 minutes', recovery_claim_until=NULL
+        WHERE attempt_id=CAST(#{id} AS uuid) AND state='REVIEW_REQUIRED'
+    </update>
+    <select id="reviewDueIds" resultType="string" useCache="false" flushCache="true" affectData="true">
+        WITH candidates AS (
+            SELECT attempt_id FROM registration_attempt
+            WHERE app_owner=#{owner} AND state='REVIEW_REQUIRED' AND next_attempt_at &lt;= clock_timestamp()
+             AND (recovery_claim_until IS NULL OR recovery_claim_until &lt;= clock_timestamp())
+            ORDER BY next_attempt_at,attempt_id LIMIT 4 FOR UPDATE SKIP LOCKED
+        )
+        UPDATE registration_attempt a SET recovery_claim_until=clock_timestamp()+interval '5 minutes'
+        FROM candidates c WHERE a.attempt_id=c.attempt_id RETURNING CAST(a.attempt_id AS text)
+    </select>
+    <select id="stateCounts" resultType="map" useCache="false" flushCache="true">
+        SELECT state, count(*) AS total,
+          CAST(extract(epoch FROM (clock_timestamp()-min(created_at))) AS bigint) AS oldest_seconds
+        FROM registration_attempt WHERE app_owner=#{owner}
+          AND state IN ('RESERVED','CREATING','COMPENSATING','LOCAL_COMMITTED','REVIEW_REQUIRED')
+        GROUP BY state
+    </select>
 </mapper>

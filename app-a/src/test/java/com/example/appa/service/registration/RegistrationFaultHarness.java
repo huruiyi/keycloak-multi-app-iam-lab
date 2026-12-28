@@ -42,6 +42,10 @@ public final class RegistrationFaultHarness {
                         if (failInsert) throw new IllegalStateException("insert failure");
                         local.put(id, USER);
                     }
+                    @Override public void observeReview(String finding, String remoteId) {
+                        Attempt a=attempt();
+                        if (a.remoteId()==null && remoteId!=null) move(a.state(),remoteId,a.retries(),a.error(),300);
+                    }
                     @Override public Attempt move(State state,String remoteId,int retries,String error,long delay) {
                         Attempt a = attempt();
                         Attempt next = new Attempt(id,a.ownershipToken(),a.owner(),a.target(),a.username(),a.email(),state,remoteId,retries,error);
@@ -61,6 +65,9 @@ public final class RegistrationFaultHarness {
         }
         @Override public synchronized List<UUID> due(String owner) {
             return rows.values().stream().filter(a -> owner.equals(a.owner())).map(Attempt::id).toList();
+        }
+        @Override public synchronized List<UUID> reviewDue(String owner) {
+            return rows.values().stream().filter(a->owner.equals(a.owner()) && a.state()==State.REVIEW_REQUIRED).map(Attempt::id).toList();
         }
         synchronized Attempt last() { return new ArrayList<>(rows.values()).get(rows.size()-1); }
     }
@@ -236,6 +243,16 @@ public final class RegistrationFaultHarness {
             check(one.equals(two) && r.k.posts==1 && r.s.rows.size()==1,"idempotent");
             try { r.c.register(id,USER,"different@example.invalid",PW,HASH); throw new AssertionError("expected conflict"); }
             catch (Conflict expected) {}
+        });
+        run("late-after-review-read-only-discovery", () -> {
+            Rig r=new Rig(); r.k.timeoutBefore=true; r.fails();
+            for(int i=0;i<5;i++)r.recover();
+            r.state(State.REVIEW_REQUIRED);
+            String remoteId=r.k.create(r.k.delayed);
+            String finding=r.c.inspectReview(r.s.last().id());
+            check("OWNED_DISABLED_UNLINKED".equals(finding) && remoteId.equals(r.s.last().remoteId()),"late identity identified");
+            r.state(State.REVIEW_REQUIRED);
+            check(r.k.posts==1 && r.k.deletes==0 && r.k.enables==0,"read only");
         });
         run("registration-bulkhead-before-journal", () -> {
             var s=new MemoryStore(); CountDownLatch entered=new CountDownLatch(1), release=new CountDownLatch(1);
