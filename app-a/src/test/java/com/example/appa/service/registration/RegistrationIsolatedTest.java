@@ -70,12 +70,16 @@ class RegistrationIsolatedTest {
         assertEquals(schema,jdbc.queryForObject("SELECT current_schema()",String.class));
         new ResourceDatabasePopulator(new FileSystemResource(
                 "../infrastructure/postgres/create-db1-users-table.sql")).execute(ds);
+        store = makeStore(ds);
+    }
+
+    private static MybatisRegistrationStore makeStore(DriverManagerDataSource ds) throws Exception {
         var bean = new SqlSessionFactoryBean();
         bean.setDataSource(ds);
         bean.setMapperLocations(new ClassPathResource("mapper/RegistrationAttemptMapper.xml"));
         var mapper = new SqlSessionTemplate(java.util.Objects.requireNonNull(bean.getObject()))
                 .getMapper(RegistrationAttemptMapper.class);
-        store = new MybatisRegistrationStore(mapper, new DataSourceTransactionManager(ds));
+        return new MybatisRegistrationStore(mapper, new DataSourceTransactionManager(ds));
     }
 
     @AfterEach void cleanup() {
@@ -127,9 +131,11 @@ class RegistrationIsolatedTest {
         } finally { pool.shutdownNow(); }
     }
 
-    private KeycloakService remote() {
+    private KeycloakService remote() { return remoteAt(KC); }
+
+    private static KeycloakService remoteAt(String url) {
         var kc = new KeycloakService();
-        ReflectionTestUtils.setField(kc,"serverUrl",KC);
+        ReflectionTestUtils.setField(kc,"serverUrl",url);
         ReflectionTestUtils.setField(kc,"realm",REALM);
         ReflectionTestUtils.setField(kc,"adminClientId","admin-cli");
         ReflectionTestUtils.setField(kc,"adminUsername","regadmin");
@@ -185,6 +191,10 @@ class RegistrationIsolatedTest {
             delegate.enable(id);
             if (loseEnableAck) throw new IllegalStateException("injected lost enable response");
         }
+        public void enableOwned(RemoteUser expected) {
+            delegate.enableOwned(expected);
+            if (loseEnableAck) throw new IllegalStateException("injected lost enable response");
+        }
     }
 
     @Test void realKeycloakLostCreateResponseAndDeleteRecovery() {
@@ -219,5 +229,178 @@ class RegistrationIsolatedTest {
         assertThrows(Conflict.class,()->coordinator(kc).register(u,email(u),PW,HASH));
         assertEquals("REJECTED",state()); assertEquals(0,locals());
         assertTrue(kc.get(originalId).enabled()); assertEquals(a.marker(),kc.get(originalId).marker());
+    }
+
+    private static final String OWNER="app-a";
+    private static final String PROXY="http://fault-proxy:8080";
+    private static final String CONTROL="http://fault-proxy:8099";
+    private static long control(String action,String fault) {
+        try {
+            var req=HttpRequest.newBuilder(URI.create(CONTROL+"/"+action+"/"+fault)).timeout(Duration.ofSeconds(5));
+            if ("arm".equals(action)) req.POST(HttpRequest.BodyPublishers.noBody());
+            var response=HttpClient.newHttpClient().send(req.build(),HttpResponse.BodyHandlers.ofString());
+            if ("arm".equals(action)) { assertEquals(204,response.statusCode()); return 0; }
+            assertEquals(200,response.statusCode()); return Long.parseLong(response.body());
+        } catch(Exception failure) { throw new IllegalStateException(failure); }
+    }
+
+    @Test void realCommitAckLossOnWireNeverDeletesCommittedUser() throws Exception {
+        var ds=new DriverManagerDataSource("jdbc:postgresql://fault-proxy:5432/registration_lab?currentSchema="+schema+
+                "&sslmode=disable&gssEncMode=disable","reglab","reglab-only-password");
+        var proxied=makeStore(ds);
+        var kc=remote(); long hits=control("hits","commit");
+        var fault=new FaultRemote(kc) {
+            @Override public String createDisabled(Attempt attempt,String password) {
+                String id=super.createDisabled(attempt,password);
+                control("arm","commit"); // only the following local COMMIT uses the proxy
+                return id;
+            }
+        };
+        String u=username();
+        String id=new RegistrationCoordinator(proxied,fault,OWNER,true).register(u,email(u),PW,HASH);
+        assertEquals(hits+1,control("hits","commit"));assertEquals("COMPLETED",state());
+        assertEquals(1,locals());assertTrue(kc.get(id).enabled());
+        assertEquals(id,jdbc.queryForObject("SELECT keycloak_user_id FROM users",String.class));
+    }
+
+    @Test void realDeleteAckLossOnWireCompensatesAfterConfirmed404() {
+        jdbc.execute("ALTER TABLE users ADD CONSTRAINT fail_insert CHECK (false)");
+        var kc=remoteAt(PROXY); long hits=control("hits","delete");control("arm","delete");
+        String u=username(); var c=coordinator(kc);
+        assertThrows(RegistrationFailure.class,()->c.register(u,email(u),PW,HASH));
+        assertEquals(hits+1,control("hits","delete"));
+        assertEquals(0,locals());
+        UUID id=jdbc.queryForObject("SELECT attempt_id FROM registration_attempt",UUID.class);
+        c.reconcile(id);
+        assertEquals("COMPENSATED",state());assertTrue(kc.findExact(u).isEmpty());
+    }
+
+    @Test void realCreateAckLossOnWireNoReplay() {
+        var kc=remoteAt(PROXY);long hits=control("hits","create");control("arm","create");
+        String u=username();
+        assertThrows(RegistrationFailure.class,()->coordinator(kc).register(u,email(u),PW,HASH));
+        assertEquals(hits+1,control("hits","create"));
+        assertEquals("COMPENSATED",state());assertEquals(0,locals());assertTrue(kc.findExact(u).isEmpty());
+    }
+
+    @Test void injectedHttpRejectionsRemainUnknownWithoutProof() {
+        var kc=remoteAt(PROXY);
+        for(int code:new int[]{400,401,403,429,500,503}) {
+            String fault="http"+code,u=username();long hits=control("hits",fault);control("arm",fault);
+            assertThrows(RegistrationFailure.class,()->coordinator(kc).register(u,email(u),PW,HASH));
+            assertEquals(hits+1,control("hits",fault));assertTrue(kc.findExact(u).isEmpty());
+            UUID id=jdbc.queryForObject("SELECT attempt_id FROM registration_attempt WHERE username=?",UUID.class,u);
+            for(int i=0;i<5;i++)coordinator(kc).reconcile(id);
+            assertEquals("REVIEW_REQUIRED",jdbc.queryForObject("SELECT state FROM registration_attempt WHERE attempt_id=?",String.class,id));
+        }
+        assertEquals(0,locals());
+    }
+
+    @Test void twoRecoveryWorkersDisjointClaimAndExpiredLease() throws Exception {
+        for(int i=0;i<8;i++) {
+            String u=username();
+            store.begin(new Attempt(UUID.randomUUID(),UUID.randomUUID(),OWNER,"fake",u,email(u),State.RESERVED,null,0,null));
+        }
+        jdbc.execute("UPDATE registration_attempt SET next_attempt_at=clock_timestamp()-interval '1 second'");
+        var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+        var start=new java.util.concurrent.CountDownLatch(1);
+        try {
+            var a=pool.submit(()->{start.await();return store.due(OWNER);});
+            var b=pool.submit(()->{start.await();return store.due(OWNER);});
+            start.countDown();
+            var x=a.get(15,java.util.concurrent.TimeUnit.SECONDS);var y=b.get(15,java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(4,x.size());assertEquals(4,y.size());assertTrue(java.util.Collections.disjoint(x,y));
+            assertTrue(store.due(OWNER).isEmpty());
+            jdbc.execute("UPDATE registration_attempt SET recovery_claim_until=clock_timestamp()-interval '1 second'");
+            assertEquals(4,store.due(OWNER).size());
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test void defaultSafeDeleteAndLateReviewObservationWithRealServices() {
+        jdbc.execute("ALTER TABLE users ADD CONSTRAINT fail_insert CHECK (false)");
+        var kc=remote();var c=new RegistrationCoordinator(store,kc,OWNER);
+        String u=username();assertThrows(RegistrationFailure.class,()->c.register(u,email(u),PW,HASH));
+        assertEquals("REVIEW_REQUIRED",state());assertEquals(0,locals());
+        UUID attempt=jdbc.queryForObject("SELECT attempt_id FROM registration_attempt",UUID.class);
+        String id=jdbc.queryForObject("SELECT keycloak_user_id FROM registration_attempt",String.class);
+        assertFalse(kc.get(id).enabled());assertEquals("OWNED_DISABLED_UNLINKED",c.inspectReview(attempt));
+        assertEquals(1L,jdbc.queryForObject("SELECT count(*) FROM registration_review_event",Long.class));
+        // Test only: operator has deleted this newly-created disabled fixture after review.
+        kc.delete(id);
+        jdbc.execute("UPDATE registration_attempt SET state='COMPENSATING',last_error='MANUAL_CONFIRM_ONLY'");
+        c.reconcile(attempt);assertEquals("COMPENSATED",state());
+    }
+
+    @Test void defaultActivationAckLossAdminDisableIsNotOverwritten() {
+        var kc=remote();var fault=new FaultRemote(kc);fault.loseEnableAck=true;
+        var c=new RegistrationCoordinator(store,fault,OWNER);String u=username();
+        assertThrows(RegistrationFailure.class,()->c.register(u,email(u),PW,HASH));
+        String id=jdbc.queryForObject("SELECT keycloak_user_id FROM users",String.class);
+        assertTrue(kc.get(id).enabled());
+        try(var admin=KeycloakBuilder.builder().serverUrl(KC).realm("master").clientId("admin-cli")
+                .username("regadmin").password("regadmin-only-password").build()) {
+            var resource=admin.realm(REALM).users().get(id);
+            var user=resource.toRepresentation();user.setEnabled(false);resource.update(user);
+        }
+        fault.loseEnableAck=false;
+        jdbc.execute("UPDATE registration_attempt SET next_attempt_at=clock_timestamp()-interval '1 second'");
+        UUID attempt=jdbc.queryForObject("SELECT attempt_id FROM registration_attempt",UUID.class);
+        c.reconcile(attempt);assertEquals("REVIEW_REQUIRED",state());
+        assertFalse(kc.get(id).enabled());assertEquals(1,locals());
+    }
+
+    @Test void realProcessExitAfterRemoteCreate() throws Exception { crash("after-create"); }
+    @Test void realProcessExitAfterLocalCommit() throws Exception { crash("after-commit"); }
+    private void crash(String checkpoint) throws Exception {
+        String u=username();
+        String cp=System.getProperty("surefire.test.class.path",System.getProperty("java.class.path"));
+        Process child=new ProcessBuilder(System.getProperty("java.home")+"/bin/java","-cp",cp,
+                CrashWorker.class.getName(),schema,checkpoint,u)
+                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.INHERIT).start();
+        try {
+            assertTrue(child.waitFor(90,java.util.concurrent.TimeUnit.SECONDS),"child did not stop");
+            assertEquals(77,child.exitValue(),"child must reach intended halt checkpoint");
+        } finally { if(child.isAlive())child.destroyForcibly(); }
+        var kc=remote();
+        UUID attempt=jdbc.queryForObject("SELECT attempt_id FROM registration_attempt",UUID.class);
+        var c=coordinator(kc);
+        if("after-create".equals(checkpoint)) {
+            assertEquals("CREATING",state());assertEquals(0,locals());c.reconcile(attempt);
+            assertEquals("COMPENSATED",state());assertTrue(kc.findExact(u).isEmpty());
+        } else {
+            assertEquals("LOCAL_COMMITTED",state());assertEquals(1,locals());c.reconcile(attempt);
+            assertEquals("COMPLETED",state());assertTrue(kc.findExact(u).get(0).enabled());
+        }
+    }
+    /** Process exists only in test classpath; refuses non-generated schemas and fixed lab DNS. */
+    public static class CrashWorker {
+        public static void main(String[] args) throws Exception {
+            if (!"1".equals(System.getenv("REGISTRATION_ISOLATED_TEST")) || args.length!=3
+                    || !args[0].matches("regtest_[a-f0-9]{32}")) throw new IllegalStateException("lab only");
+            String schema=args[0],checkpoint=args[1],u=args[2];
+            var ds=new DriverManagerDataSource(PG+"?currentSchema="+schema,"reglab","reglab-only-password");
+            var real=makeStore(ds);var kc=remoteAt(KC);
+            var fault=new FaultRemote(kc) {
+                @Override public String createDisabled(Attempt a,String password) {
+                    String id=super.createDisabled(a,password);
+                    if("after-create".equals(checkpoint))Runtime.getRuntime().halt(77);
+                    return id;
+                }
+            };
+            Store boundary=new Store(){
+                public void begin(Attempt a){real.begin(a);}
+                public Attempt find(UUID id){return real.find(id);}
+                public java.util.List<UUID> due(String owner){return real.due(owner);}
+                public java.util.List<UUID> reviewDue(String owner){return real.reviewDue(owner);}
+                public <T>T locked(UUID id,java.util.function.Function<Locked,T> action){
+                    T result=real.locked(id,action);
+                    if("after-commit".equals(checkpoint) && result instanceof Attempt a && a.state()==State.LOCAL_COMMITTED)
+                        Runtime.getRuntime().halt(77);
+                    return result;
+                }
+            };
+            new RegistrationCoordinator(boundary,fault,OWNER,true).register(u,u+"@example.invalid",PW,HASH);
+            throw new IllegalStateException("crash checkpoint not reached");
+        }
     }
 }

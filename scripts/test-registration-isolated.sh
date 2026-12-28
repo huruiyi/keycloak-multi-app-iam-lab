@@ -10,13 +10,13 @@ echo "Isolated project: $project"
 cleanup() {
   rc=$?
   trap - EXIT
-  "${compose[@]}" logs --no-color postgres keycloak app-a app-b > registration-lab-evidence/services.log 2>&1 || true
+  "${compose[@]}" logs --no-color postgres keycloak app-a app-b fault-proxy > registration-lab-evidence/services.log 2>&1 || true
   "${compose[@]}" down -v --remove-orphans || { echo "Cleanup failed for $project"; rc=1; }
   exit "$rc"
 }
 trap cleanup EXIT
 # No existing containers/volumes, host ports, external networks, or production configuration.
-"${compose[@]}" up -d --wait postgres keycloak
+"${compose[@]}" up -d --wait postgres keycloak fault-proxy
 "${compose[@]}" run --rm --no-deps verifier python /lab/verify.py setup | tee registration-lab-evidence/profile.log
 "${compose[@]}" run --rm --no-deps tests | tee registration-lab-evidence/maven.log
 test -s app-a/target/app-a-1.0.0.jar

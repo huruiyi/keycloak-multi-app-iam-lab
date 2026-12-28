@@ -32,6 +32,12 @@ services:
     volumes:
       - ./realm.json:/opt/keycloak/data/import/registration-lab.json:ro
     networks: [lab]
+  fault-proxy:
+    image: python:3.12-slim
+    command: ["python", "/lab/fault_proxy.py"]
+    volumes:
+      - ./fault_proxy.py:/lab/fault_proxy.py:ro
+    networks: [lab]
   tests:
     image: maven:3.10.2-eclipse-temurin-21
     working_dir: /source
