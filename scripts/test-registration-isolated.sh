@@ -9,7 +9,12 @@ fi
 project="registration-lab-$(date +%s)-$$-$RANDOM"
 # Do not accept overrides from a deployment Compose file, environment file or project.
 compose=(docker compose --env-file /dev/null -p "$project" -f infrastructure/registration-lab/compose.yml)
-evidence="${REGISTRATION_EVIDENCE_DIR:-$PWD/registration-lab-evidence}"
+if [[ -n "${REGISTRATION_EVIDENCE_DIR:-}" ]]; then
+  evidence="$REGISTRATION_EVIDENCE_DIR"
+else
+  runtime="${SSO_SLO_RUNTIME_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/keycloak-sso-slo-lab.XXXXXXXX")}"
+  evidence="$runtime/registration-lab-evidence/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+fi
 mkdir -p "$(dirname "$evidence")"
 mkdir "$evidence" || { echo "Evidence directory already exists; refusing to overwrite"; exit 2; }
 export REGISTRATION_EVIDENCE_DIR="$(cd "$evidence" && pwd)"
@@ -33,7 +38,7 @@ cleanup() {
   trap - EXIT
   set +e
   for app in app-a app-b; do
-    for report in "$app"/target/surefire-reports/*; do
+    for report in "backend/$app"/target/surefire-reports/*; do
       if [[ -f "$report" && "$report" -nt "$evidence/run-start" ]]; then
         mkdir -p "$evidence/$app/surefire-reports" || rc=1
         cp "$report" "$evidence/$app/surefire-reports/" || rc=1
@@ -55,9 +60,9 @@ cleanup() {
 trap cleanup EXIT
 # Avoid attributing old Surefire XML to a failed new run.
 for app in app-a app-b; do
-  if test -d "$app/target/surefire-reports"; then
+  if test -d "backend/$app/target/surefire-reports"; then
     mkdir -p "$evidence/prior-build/$app"
-    cp -R "$app/target/surefire-reports" "$evidence/prior-build/$app/"
+    cp -R "backend/$app/target/surefire-reports" "$evidence/prior-build/$app/"
   fi
 done
 psql_lab() {
@@ -70,8 +75,8 @@ echo "Isolated project: $project; Keycloak $version"
 "${compose[@]}" up -d --wait postgres keycloak fault-proxy
 verify setup | tee "$evidence/profile.log"
 "${compose[@]}" run --rm --no-deps tests | tee "$evidence/maven.log"
-test -s app-a/target/app-a-1.0.0.jar
-test -s app-b/target/app-b-1.0.0.jar
+test -s backend/app-a/target/app-a-1.0.0.jar
+test -s backend/app-b/target/app-b-1.0.0.jar
 # Require executed real JUnit suites and zero skipped/failed/error cases.
 verify verify-reports | tee "$evidence/surefire-summary.log"
 "${compose[@]}" up -d --no-deps app-a app-b

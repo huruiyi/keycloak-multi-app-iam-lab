@@ -501,7 +501,7 @@ def verify_review():
 def verify_reports():
     import xml.etree.ElementTree as ET
     for app in ("app-a", "app-b"):
-        paths = sorted(pathlib.Path("/source", app, "target", "surefire-reports").glob("TEST-*.xml"))
+        paths = sorted(pathlib.Path("/source", "backend", app, "target", "surefire-reports").glob("TEST-*.xml"))
         assert paths, f"No Surefire XML for {app}"
         suites = {p.name: ET.parse(p).getroot() for p in paths}
         isolated = [r for name,r in suites.items() if name.endswith("RegistrationIsolatedTest.xml")]

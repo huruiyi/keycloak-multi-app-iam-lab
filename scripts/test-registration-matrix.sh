@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-root="$PWD/registration-matrix-evidence/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+runtime="${SSO_SLO_RUNTIME_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/keycloak-sso-slo-lab.XXXXXXXX")}"
+root="$runtime/registration-matrix-evidence/$(date -u +%Y%m%dT%H%M%SZ)-$$"
 mkdir -p "$(dirname "$root")"
 mkdir "$root"
 printf 'version\texit_code\n' > "$root/results.tsv"

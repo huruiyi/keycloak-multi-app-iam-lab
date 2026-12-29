@@ -29,8 +29,8 @@
     </properties>
 
     <modules>
-        <module>app-a</module>
-        <module>app-b</module>
+        <module>backend/app-a</module>
+        <module>backend/app-b</module>
     </modules>
 
     <dependencyManagement>

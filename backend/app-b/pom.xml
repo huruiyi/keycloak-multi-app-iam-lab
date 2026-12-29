@@ -9,6 +9,7 @@
         <groupId>com.example</groupId>
         <artifactId>sso-demo</artifactId>
         <version>1.0.0</version>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
 
     <artifactId>app-b</artifactId>
@@ -74,7 +75,7 @@
                 <directory>src/main/resources</directory>
             </resource>
             <resource>
-                <directory>../frontend/styles</directory>
+                <directory>../../frontend/styles</directory>
                 <targetPath>static/css</targetPath>
             </resource>
         </resources>

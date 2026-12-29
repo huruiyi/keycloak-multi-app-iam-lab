@@ -5,7 +5,7 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 
 def files(app):
-    base = ROOT / ("app-" + app) / "src"
+    base = ROOT / "backend" / ("app-" + app) / "src"
     pkg = "app" + app
     paths = []
     for subtree in ("main", "test"):
@@ -21,6 +21,8 @@ def normalized(p, app):
             .replace('"app-b"' if app=="a" else '"app-a"', '"app-peer"'))
 
 a, b = files("a"), files("b")
+if not a or not b:
+    sys.exit("Missing registration sources for App A or B")
 errors = sorted(set(a) ^ set(b))
 for name in sorted(set(a) & set(b)):
     if normalized(a[name], "a") != normalized(b[name], "b"):

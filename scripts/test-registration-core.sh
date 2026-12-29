@@ -14,7 +14,7 @@ for app in a b; do
   pkg="com/example/app${app}/service/registration"
   echo "=== App ${app^^} ==="
   "${compiler[@]}" -encoding UTF-8 -d "$out" \
-    "app-$app/src/main/java/$pkg/RegistrationCoordinator.java" \
-    "app-$app/src/test/java/$pkg/RegistrationFaultHarness.java"
+    "backend/app-$app/src/main/java/$pkg/RegistrationCoordinator.java" \
+    "backend/app-$app/src/test/java/$pkg/RegistrationFaultHarness.java"
   java -cp "$out" "com.example.app${app}.service.registration.RegistrationFaultHarness"
 done

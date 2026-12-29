@@ -19,7 +19,7 @@ try {
       if (path === '/session.js') {
         return route.fulfill({
           contentType: 'text/javascript',
-          body: readFileSync(app + '/src/main/resources/static/js/session.js'),
+          body: readFileSync('backend/' + app + '/src/main/resources/static/js/session.js'),
         });
       }
       return route.fulfill({ contentType: 'text/html', body: '<script src="/session.js"></script>' });

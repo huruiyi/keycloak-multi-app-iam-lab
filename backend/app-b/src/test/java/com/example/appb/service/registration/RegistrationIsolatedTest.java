@@ -1,12 +1,12 @@
-package com.example.appa.service.registration;
+package com.example.appb.service.registration;
 
-import com.example.appa.service.KeycloakService;
-import com.example.appa.service.registration.RegistrationCoordinator.*;
+import com.example.appb.service.KeycloakService;
+import com.example.appb.service.registration.RegistrationCoordinator.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.KeycloakBuilder;
-import com.example.appa.mapper.RegistrationAttemptMapper;
+import com.example.appb.mapper.RegistrationAttemptMapper;
 import org.mybatis.spring.SqlSessionFactoryBean;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.core.io.ClassPathResource;
@@ -69,7 +69,7 @@ class RegistrationIsolatedTest {
         jdbc = new JdbcTemplate(ds);
         assertEquals(schema,jdbc.queryForObject("SELECT current_schema()",String.class));
         new ResourceDatabasePopulator(new FileSystemResource(
-                "../infrastructure/postgres/create-db1-users-table.sql")).execute(ds);
+                "../../infrastructure/postgres/create-db2-users-table.sql")).execute(ds);
         store = makeStore(ds);
     }
 
@@ -91,7 +91,7 @@ class RegistrationIsolatedTest {
 
     private String state() { return jdbc.queryForObject("SELECT state FROM registration_attempt",String.class); }
     private long locals() { return jdbc.queryForObject("SELECT count(*) FROM users",Long.class); }
-    private RegistrationCoordinator coordinator(Remote remote) { return new RegistrationCoordinator(store,remote,"app-a", true); }
+    private RegistrationCoordinator coordinator(Remote remote) { return new RegistrationCoordinator(store,remote,"app-b", true); }
     private String username() { return "reg_" + UUID.randomUUID().toString().replace("-","").substring(0,16); }
     private String email(String u) { return u + "@example.invalid"; }
 
@@ -231,7 +231,7 @@ class RegistrationIsolatedTest {
         assertTrue(kc.get(originalId).enabled()); assertEquals(a.marker(),kc.get(originalId).marker());
     }
 
-    private static final String OWNER="app-a";
+    private static final String OWNER="app-b";
     private static final String PROXY="http://fault-proxy:8080";
     private static final String CONTROL="http://fault-proxy:8099";
     private static long control(String action,String fault) {
@@ -401,7 +401,7 @@ class RegistrationIsolatedTest {
         var root=new JdbcTemplate(admin);root.execute("CREATE SCHEMA "+second);
         try {
             var ds=new DriverManagerDataSource(PG+"?currentSchema="+second,"reglab","reglab-only-password");
-            new ResourceDatabasePopulator(new FileSystemResource("../infrastructure/postgres/create-db1-users-table.sql")).execute(ds);
+            new ResourceDatabasePopulator(new FileSystemResource("../../infrastructure/postgres/create-db2-users-table.sql")).execute(ds);
             var peer=makeStore(ds);var peerJdbc=new JdbcTemplate(ds);
             var kc=remote();String u=username();
             jdbc.execute("ALTER TABLE users ADD CONSTRAINT fail_insert CHECK (false)");
@@ -420,7 +420,7 @@ class RegistrationIsolatedTest {
                     return id;
                 }
             };
-            var competing=new RegistrationCoordinator(peer,kc,"app-b",true);
+            var competing=new RegistrationCoordinator(peer,kc,"app-a",true);
             var executor=java.util.concurrent.Executors.newSingleThreadExecutor();
             String original;
             try {
@@ -447,7 +447,7 @@ class RegistrationIsolatedTest {
         var root=new JdbcTemplate(admin);root.execute("CREATE SCHEMA "+second);
         try {
             var ds=new DriverManagerDataSource(PG+"?currentSchema="+second,"reglab","reglab-only-password");
-            new ResourceDatabasePopulator(new FileSystemResource("../infrastructure/postgres/create-db1-users-table.sql")).execute(ds);
+            new ResourceDatabasePopulator(new FileSystemResource("../../infrastructure/postgres/create-db2-users-table.sql")).execute(ds);
             var peerJdbc=new JdbcTemplate(ds);var kc=remote();String u=username();
             var a=new Attempt(UUID.randomUUID(),UUID.randomUUID(),OWNER,kc.target(),u,email(u),State.RESERVED,null,0,null);
             store.begin(a);store.locked(a.id(),tx->tx.move(State.CREATING,null,0,null,0));

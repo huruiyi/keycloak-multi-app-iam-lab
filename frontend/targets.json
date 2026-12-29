@@ -1,24 +1,30 @@
 {
   "session.ts": [
-    "app-a/src/main/resources/static/js/session.js",
-    "app-b/src/main/resources/static/js/session.js"
+    "backend/app-a/src/main/resources/static/js/session.js",
+    "backend/app-b/src/main/resources/static/js/session.js"
   ],
-  "index.ts": ["app-a/src/main/resources/static/js/index.js", "app-b/src/main/resources/static/js/index.js"],
-  "home.ts": ["app-a/src/main/resources/static/js/home.js", "app-b/src/main/resources/static/js/home.js"],
+  "index.ts": [
+    "backend/app-a/src/main/resources/static/js/index.js",
+    "backend/app-b/src/main/resources/static/js/index.js"
+  ],
+  "home.ts": [
+    "backend/app-a/src/main/resources/static/js/home.js",
+    "backend/app-b/src/main/resources/static/js/home.js"
+  ],
   "logout-success.ts": [
-    "app-a/src/main/resources/static/js/logout-success.js",
-    "app-b/src/main/resources/static/js/logout-success.js"
+    "backend/app-a/src/main/resources/static/js/logout-success.js",
+    "backend/app-b/src/main/resources/static/js/logout-success.js"
   ],
   "logout-success-timer.ts": [
-    "app-a/src/main/resources/static/js/logout-success-timer.js",
-    "app-b/src/main/resources/static/js/logout-success-timer.js"
+    "backend/app-a/src/main/resources/static/js/logout-success-timer.js",
+    "backend/app-b/src/main/resources/static/js/logout-success-timer.js"
   ],
   "register.ts": [
-    "app-a/src/main/resources/static/js/register.js",
-    "app-b/src/main/resources/static/js/register.js"
+    "backend/app-a/src/main/resources/static/js/register.js",
+    "backend/app-b/src/main/resources/static/js/register.js"
   ],
   "registration-success.ts": [
-    "app-a/src/main/resources/static/js/registration-success.js",
-    "app-b/src/main/resources/static/js/registration-success.js"
+    "backend/app-a/src/main/resources/static/js/registration-success.js",
+    "backend/app-b/src/main/resources/static/js/registration-success.js"
   ]
 }

@@ -45,7 +45,7 @@ class PostgresIT {
             var jdbc = new JdbcTemplate(ds);
             assertEquals(schema,jdbc.queryForObject("SELECT current_schema()",String.class));
             new ResourceDatabasePopulator(new FileSystemResource(
-                    "../infrastructure/postgres/create-db1-users-table.sql")).execute(ds);
+                    "../../infrastructure/postgres/create-db1-users-table.sql")).execute(ds);
             var factory = new SqlSessionFactoryBean();
             factory.setDataSource(ds);
             factory.setMapperLocations(new ClassPathResource("mapper/RegistrationAttemptMapper.xml"));

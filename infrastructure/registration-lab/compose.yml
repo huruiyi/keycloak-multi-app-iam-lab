@@ -59,7 +59,7 @@ services:
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_ID: app-a
       SERVER_SERVLET_SESSION_COOKIE_NAME: LAB_A_SESSION
     volumes:
-      - ../../app-a/target:/jar:ro
+      - ../../backend/app-a/target:/jar:ro
       - ./application.yml:/lab/application.yml:ro
     networks: [lab]
   app-b:
@@ -73,7 +73,7 @@ services:
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_ID: app-b
       SERVER_SERVLET_SESSION_COOKIE_NAME: LAB_B_SESSION
     volumes:
-      - ../../app-b/target:/jar:ro
+      - ../../backend/app-b/target:/jar:ro
       - ./application.yml:/lab/application.yml:ro
     networks: [lab]
   verifier:
@@ -81,8 +81,8 @@ services:
     working_dir: /lab
     volumes:
       - ./verify.py:/lab/verify.py:ro
-      - ../../app-a/target/surefire-reports:/source/app-a/target/surefire-reports:ro
-      - ../../app-b/target/surefire-reports:/source/app-b/target/surefire-reports:ro
+      - ../../backend/app-a/target/surefire-reports:/source/backend/app-a/target/surefire-reports:ro
+      - ../../backend/app-b/target/surefire-reports:/source/backend/app-b/target/surefire-reports:ro
       - ${REGISTRATION_EVIDENCE_DIR:?Set evidence directory via the isolated runner}:/evidence
     networks: [lab]
 networks:

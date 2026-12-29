@@ -3,8 +3,8 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'app-a/**'
-      - 'app-b/**'
+      - 'backend/app-a/**'
+      - 'backend/app-b/**'
       - 'infrastructure/registration-lab/**'
       - 'infrastructure/postgres/**'
       - 'scripts/test-registration-*.sh'
@@ -27,12 +27,14 @@ jobs:
         run: python3 -m unittest discover -s infrastructure/registration-lab -p test_verify.py -v
       - name: Real PostgreSQL, Keycloak, Maven build, dual-app concurrency and recovery
         shell: bash
+        env:
+          REGISTRATION_EVIDENCE_DIR: ${{ runner.temp }}/registration-lab-evidence
         run: bash scripts/test-registration-isolated.sh
       - name: Retain observed results, even on failure
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: registration-isolation-evidence-26.8.4
-          path: registration-lab-evidence/
+          path: ${{ runner.temp }}/registration-lab-evidence/
           if-no-files-found: warn
           retention-days: 7
