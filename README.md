@@ -170,6 +170,8 @@ scripts\start-app-b.bat
 scripts\start-all.bat
 ```
 
+停止本机 Maven 启动的应用时，运行 `scripts\stop-all.bat` 或对应的单应用停止脚本。脚本使用 JDK 自带的 `jps` 核对监听端口和 Java 主类。端口由其他程序占用时会保留该进程并报告原因。
+
 **方式二：手动启动**
 ```bash
 # 启动 App A

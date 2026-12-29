@@ -4,12 +4,10 @@ echo Starting SSO Demo Applications...
 echo ========================================
 echo.
 echo [1/3] Starting App A (Port 10000)...
-cd app-a
-start cmd /k "mvn spring-boot:run"
+start "" /D "%~dp0..\app-a" cmd /k "mvn spring-boot:run" || exit /b 1
 
 echo [2/3] Starting App B (Port 20000)...
-cd ..\app-b
-start cmd /k "mvn spring-boot:run"
+start "" /D "%~dp0..\app-b" cmd /k "mvn spring-boot:run" || exit /b 1
 
 echo [3/3] Waiting for applications to start...
 echo.
@@ -23,3 +21,4 @@ echo.
 echo Wait 30-60 seconds for the applications to fully start.
 echo.
 pause
+exit /b 0
