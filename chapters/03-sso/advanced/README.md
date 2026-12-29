@@ -1,4 +1,6 @@
-# Keycloak SSO / SLO 实验
+# 第 03 章进阶 · 双应用 SSO / SLO
+
+[返回第 03 章基础实验](../README.md)
 
 App A 和 App B 是两个独立的 Spring Boot 应用，共用 Keycloak 的 `fairy.vip` Realm。登录其中一个应用后可直接进入另一个应用；从任一应用退出，可验证另一个应用的会话是否被注销。
 
@@ -19,6 +21,6 @@ App A 和 App B 是两个独立的 Spring Boot 应用，共用 Keycloak 的 `fai
 
 ## 启动与验收
 
-在仓库根目录使用 JDK 21 和 Maven 运行 `mvn package` 构建两个后端。按[Docker 启动指南](docs/lab-guide.md#docker-本地域名环境)准备本地凭据和 hosts，或按[本机运行指南](docs/lab-guide.md#本机直接运行)启动两个 Java 进程。
+在本目录（`chapters/03-sso/advanced`）使用 JDK 21 和 Maven 运行 `mvn package` 构建两个后端。按[Docker 启动指南](docs/lab-guide.md#docker-本地域名环境)准备本地凭据和 hosts，或按[本机运行指南](docs/lab-guide.md#本机直接运行)启动两个 Java 进程。
 
 [双应用登录与登出验收](docs/lab-guide.md#使用指南) · [前端构建与会话回归](docs/lab-guide.md#前端开发与会话回归) · [用户注册](docs/用户注册指南.md) · [GitHub 登录](docs/GitHub登录配置.md) · [管理 API](docs/管理接口配置.md)

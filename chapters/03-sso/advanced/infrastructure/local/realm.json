@@ -17,13 +17,13 @@
       "secret": "${APP_A_CLIENT_SECRET}",
       "standardFlowEnabled": true,
       "redirectUris": [
-        "http://127.0.0.1:11000/login/oauth2/code/keycloak",
-        "http://appa.tbk.com/login/oauth2/code/keycloak"
+        "${APP_A_DIRECT_URL}/login/oauth2/code/keycloak",
+        "${APP_A_DOMAIN_URL}/login/oauth2/code/keycloak"
       ],
       "attributes": {
         "backchannel.logout.url": "http://bridge:11000/logout/connect/back-channel/keycloak",
         "backchannel.logout.session.required": "true",
-        "post.logout.redirect.uris": "http://127.0.0.1:11000/logout-success##http://appa.tbk.com/logout-success"
+        "post.logout.redirect.uris": "${APP_A_DIRECT_URL}/logout-success##${APP_A_DOMAIN_URL}/logout-success"
       }
     },
     {
@@ -33,13 +33,13 @@
       "secret": "${APP_B_CLIENT_SECRET}",
       "standardFlowEnabled": true,
       "redirectUris": [
-        "http://127.0.0.1:21000/login/oauth2/code/keycloak",
-        "http://appb.tbk.com/login/oauth2/code/keycloak"
+        "${APP_B_DIRECT_URL}/login/oauth2/code/keycloak",
+        "${APP_B_DOMAIN_URL}/login/oauth2/code/keycloak"
       ],
       "attributes": {
         "backchannel.logout.url": "http://bridge:21000/logout/connect/back-channel/keycloak",
         "backchannel.logout.session.required": "true",
-        "post.logout.redirect.uris": "http://127.0.0.1:21000/logout-success##http://appb.tbk.com/logout-success"
+        "post.logout.redirect.uris": "${APP_B_DIRECT_URL}/logout-success##${APP_B_DOMAIN_URL}/logout-success"
       }
     }
   ]

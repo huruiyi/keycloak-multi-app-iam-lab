@@ -50,19 +50,19 @@
 - **Keycloak**: 26.8.4 (身份认证服务器)
 - **Maven**: 项目管理工具
 
-文中的命令从仓库根目录执行。项目布局见[仓库首页](../README.md)。
+文中的命令从进阶实验目录（`chapters/03-sso/advanced`）执行。项目布局见[进阶实验首页](../README.md)。
 
 ## Docker 本地域名环境
 
 App A 和 App B 的导航始终按 A、B 排列，白底项表示当前应用。导航地址由部署配置提供。默认入口为 [App A](http://appa.tbk.com/) 和 [App B](http://appb.tbk.com/)。
 
 1. 在管理员 PowerShell 中运行 `./scripts/set-local-hosts.ps1`，将两个域名解析到 `127.0.0.1`。也可按 [hosts 示例](../infrastructure/hosts/hosts.txt) 手动添加。
-2. 在仓库根目录用 JDK 21 和 Maven 打包。首次启动时生成本地凭据，之后复用同一文件。默认目录为 `%TEMP%\keycloak-sso-slo-lab`。系统临时文件清理可能移除其中的文件；长期使用的凭据请另行保存。
+2. 在进阶实验目录（`chapters/03-sso/advanced`）用 JDK 21 和 Maven 打包。首次启动时生成本地凭据，之后复用同一文件。默认目录为 `%TEMP%\iam-ch03-advanced`。系统临时文件清理可能移除其中的文件；长期使用的凭据请另行保存。
 
 ```powershell
 # 可在当前 PowerShell 设置 $env:SSO_SLO_RUNTIME_DIR，选择仓库外的运行目录。
 $runtimeDir = if ($env:SSO_SLO_RUNTIME_DIR) { $env:SSO_SLO_RUNTIME_DIR } else {
-    Join-Path ([IO.Path]::GetTempPath()) 'keycloak-sso-slo-lab'
+    Join-Path ([IO.Path]::GetTempPath()) 'iam-ch03-advanced'
 }
 New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
 $envFile = Join-Path $runtimeDir 'domains.env'
@@ -77,7 +77,19 @@ docker compose --env-file "$envFile" -f infrastructure/local/compose.yml up -d
 docker compose --env-file "$envFile" -f infrastructure/local/compose.yml ps -a
 ```
 
-本地环境需要空闲端口 80、11000、21000、18081 和 15433。已有服务占用这些端口时可直接使用现有入口。[Nginx 配置](../infrastructure/nginx/docker-domains.conf) 将两个域名分别转发到 bridge 的 11000 和 21000 端口，保留原始 Host。[Keycloak 控制台](http://127.0.0.1:18081/admin/) 使用账号 `regadmin` 和本地环境文件中的管理员密码。
+本地环境需要空闲端口 80、11000、21000、18081 和 15433。若原独立仓库或其他实验已占用这些端口，在本进阶实验首次启动前，把以下配置追加到本实验自己的 `domains.env`。此例中无须修改 hosts，登录入口为 [A](http://127.0.0.1:31931/) 和 [B](http://127.0.0.1:31932/)，Keycloak 为 [31930](http://127.0.0.1:31930/admin/)。Compose 默认项目名为 `iam-ch03-advanced`，子网可用 `IAM_CH03_ADVANCED_SUBNET` 覆盖。
+
+```dotenv
+SSO_KC_PORT=31930
+SSO_APP_A_PORT=31931
+SSO_APP_B_PORT=31932
+SSO_DOMAINS_PORT=31933
+SSO_DB_PORT=31934
+APP_A_PUBLIC_URL=http://127.0.0.1:31931
+APP_B_PUBLIC_URL=http://127.0.0.1:31932
+```
+
+[Nginx 配置](../infrastructure/nginx/docker-domains.conf) 将两个域名分别转发到 bridge 的 11000 和 21000 端口，保留原始 Host。[Keycloak 控制台](http://127.0.0.1:18081/admin/) 使用账号 `regadmin` 和本地环境文件中的管理员密码。
 
 个人主页的“应用信息”显示当前请求的域名和端口。例如，通过 `http://appa.tbk.com/` 访问时显示 `appa.tbk.com` 和 `80`，通过 `http://127.0.0.1:11000/` 访问时显示 `127.0.0.1` 和 `11000`。Nginx 向应用转发浏览器的 Host，包括显式端口。
 
@@ -718,7 +730,7 @@ MIT License
 
 ## 前端开发与会话回归
 
-保留服务端模板和原有 Maven 启动方式。修改 `frontend/` 中的 TypeScript 后在仓库根目录执行以下命令。构建生成的浏览器脚本随项目提交，映射见 [targets.json](../frontend/targets.json)。
+保留服务端模板和原有 Maven 启动方式。修改 `frontend/` 中的 TypeScript 后在进阶实验目录（`chapters/03-sso/advanced`）执行以下命令。构建生成的浏览器脚本随项目提交，映射见 [targets.json](../frontend/targets.json)。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -734,7 +746,7 @@ pnpm run test:session
 
 ## 工程验收入口
 
-双应用会话回归使用 Playwright 模拟响应。跨应用真实注销另在服务就绪后执行 pnpm test。在仓库根目录运行 `pwsh -File scripts/check-project.ps1`。使用 PowerShell 7，先按项目说明安装前端依赖。脚本按目录执行静态检查、离线测试和适用的构建，任一命令失败即停止。不会自动启动或停止实验服务。
+双应用会话回归使用 Playwright 模拟响应。跨应用真实注销另在服务就绪后执行 pnpm test。在进阶实验目录（`chapters/03-sso/advanced`）运行 `pwsh -File scripts/check-project.ps1`。使用 PowerShell 7，先按项目说明安装前端依赖。脚本按目录执行静态检查、离线测试和适用的构建，任一命令失败即停止。不会自动启动或停止实验服务。
 
 ### 双应用会话检查
 
@@ -744,4 +756,13 @@ pnpm run test:session
 
 ### 双标签与刷新回归
 
-按上文启动两个应用并提供 SSO_TEST_USERNAME 和 SSO_TEST_PASSWORD 后执行 pnpm test。分别从 A、B 登录，在两个应用内各开第二页并刷新两页，验证 /home 与服务端会话状态。单点注销后再次刷新须离开受保护页面。
+在本实验的 `fairy.vip` Realm 准备一个能登录的普通用户（首次登录的必需操作应先完成）。在进阶目录设置两个应用的实际入口和测试凭据，再运行浏览器回归。以下是上文隔离端口的示例。
+
+```powershell
+$env:SSO_TEST_APP_A_URL = 'http://127.0.0.1:31931'
+$env:SSO_TEST_APP_B_URL = 'http://127.0.0.1:31932'
+$env:SSO_TEST_USERNAME = Read-Host '实验用户名'
+$env:SSO_TEST_PASSWORD = Read-Host '实验密码' -MaskInput
+try { pnpm test } finally { Remove-Item Env:SSO_TEST_PASSWORD }
+```
+分别从 A、B 登录，在两个应用内各开第二页并刷新两页，验证 /home 与服务端会话状态。单点注销后再次刷新须离开受保护页面。

@@ -88,6 +88,46 @@ try {
       );
       console.log('PASS', port);
     }
+  } else if (chapter === 3) {
+    const appA = 'http://localhost:18301';
+    const appB = 'http://localhost:18302';
+    for (const [first, second] of [
+      [appA, appB],
+      [appB, appA],
+    ]) {
+      const ctx = await browser.newContext();
+      try {
+        const page = await ctx.newPage();
+        await page.goto(first);
+        await page.fill('#username', 'zhangsan');
+        await page.fill('#password', 'zhangsan');
+        await page.click('#kc-login');
+        await page.waitForURL((url) => url.origin === first && url.pathname === '/');
+        const me = await ctx.request.get(first + '/api/me', { maxRedirects: 0 });
+        assert.equal(me.status(), 200);
+        const { subject, username } = await me.json();
+        assert.equal(username, 'zhangsan');
+        assert.ok(subject);
+        await checkTabs(page, first, username, subject);
+
+        const peer = await ctx.newPage();
+        await peer.goto(second);
+        await peer.waitForURL((url) => url.origin === second && url.pathname === '/');
+        await checkTabs(peer, second, username, subject);
+        await peer.getByRole('button', { name: '单点登出' }).click();
+        await peer.waitForURL(second + '/signed-out');
+        for (const origin of [first, second]) {
+          const response = await ctx.request.get(origin + '/api/me', { maxRedirects: 0 });
+          assert.equal(response.status(), 302);
+        }
+        await page.reload();
+        await page.locator('#kc-login').waitFor();
+        assert.equal(new URL(page.url()).origin, 'http://localhost:18300');
+        console.log('PASS SSO', first, '→', second, '；SLO', second, '→', first);
+      } finally {
+        await ctx.close();
+      }
+    }
   } else if (chapter < 8) {
     const i = chapter;
     const ctx = await browser.newContext();

@@ -3,13 +3,13 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'backend/app-a/**'
-      - 'backend/app-b/**'
-      - 'infrastructure/registration-lab/**'
-      - 'infrastructure/postgres/**'
-      - 'scripts/test-registration-*.sh'
-      - 'scripts/check-registration-parity.py'
-      - 'pom.xml'
+      - 'chapters/03-sso/advanced/backend/app-a/**'
+      - 'chapters/03-sso/advanced/backend/app-b/**'
+      - 'chapters/03-sso/advanced/infrastructure/registration-lab/**'
+      - 'chapters/03-sso/advanced/infrastructure/postgres/**'
+      - 'chapters/03-sso/advanced/scripts/test-registration-*.sh'
+      - 'chapters/03-sso/advanced/scripts/check-registration-parity.py'
+      - 'chapters/03-sso/advanced/pom.xml'
       - '.github/workflows/registration-isolated-once.yml'
 permissions:
   contents: read
@@ -17,6 +17,9 @@ jobs:
   registration-lab:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: chapters/03-sso/advanced
     steps:
       - uses: actions/checkout@v4
         with:

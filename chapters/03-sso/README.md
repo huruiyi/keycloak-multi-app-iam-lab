@@ -2,6 +2,8 @@
 
 在本目录运行 `docker compose up --build -d`。首次启动会初始化 PostgreSQL 并导入本章 Keycloak Realm。查看启动日志用 `docker compose logs -f`，停止用 `docker compose down`。
 
+本页是基础实验。完成后可进入[进阶实验 · 双应用 SSO/SLO](advanced/README.md)，用独立 Realm 验证双向登录、后端登出通知和多标签会话失效。
+
 ## 测试账号
 
 本章预置账号的初始密码与用户名相同，仅供本地学习。
@@ -44,4 +46,4 @@ AccountMapper 使用 MyBatis-Plus 按 subject 读取启用账号，AccountEntity
 
 ### 双标签与刷新验收
 
-启动本章后，在仓库根目录执行 `node scripts/browser.mjs 3`。登录后在同一浏览器打开第二页并分别刷新两页，检查页面未进入密码表单、受保护接口返回 200。同一身份通过 SSO 访问两个应用。
+启动本章后，在仓库根目录执行 `node scripts/browser.mjs 3`。登录后在同一浏览器打开第二页并分别刷新两页，检查页面未进入密码表单、受保护接口返回 200。脚本分别从 A、B 登录，核对两端用户名与 subject；再从对端登出，检查两个受保护接口均要求重新登录。

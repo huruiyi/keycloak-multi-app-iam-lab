@@ -1,8 +1,8 @@
-name: sso-slo-domains
+name: iam-ch03-advanced
 services:
   postgres:
     image: postgres:16
-    ports: ["127.0.0.1:15433:5432"]
+    ports: ["127.0.0.1:${SSO_DB_PORT:-15433}:5432"]
     environment:
       POSTGRES_DB: registration_lab
       POSTGRES_USER: reglab
@@ -17,13 +17,17 @@ services:
       - ../postgres:/lab-schema:ro
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.4
-    ports: ["127.0.0.1:18081:8080"]
+    ports: ["127.0.0.1:${SSO_KC_PORT:-18081}:8080"]
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: regadmin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
       APP_A_CLIENT_SECRET: ${APP_A_CLIENT_SECRET:?Set APP_A_CLIENT_SECRET}
       APP_B_CLIENT_SECRET: ${APP_B_CLIENT_SECRET:?Set APP_B_CLIENT_SECRET}
+      APP_A_DIRECT_URL: http://127.0.0.1:${SSO_APP_A_PORT:-11000}
+      APP_B_DIRECT_URL: http://127.0.0.1:${SSO_APP_B_PORT:-21000}
+      APP_A_DOMAIN_URL: http://appa.tbk.com${SSO_DOMAINS_PORT:+:${SSO_DOMAINS_PORT}}
+      APP_B_DOMAIN_URL: http://appb.tbk.com${SSO_DOMAINS_PORT:+:${SSO_DOMAINS_PORT}}
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_lab
       KC_DB_USERNAME: reglab
@@ -42,8 +46,8 @@ services:
     command: ["python", "/profile.py"]
   bridge:
     image: alpine/socat:latest
-    command: ["TCP-LISTEN:18081,bind=127.0.0.1,reuseaddr,fork","TCP:keycloak:8080"]
-    ports: ["127.0.0.1:11000:11000","127.0.0.1:21000:21000"]
+    command: ["TCP-LISTEN:${SSO_KC_PORT:-18081},bind=127.0.0.1,reuseaddr,fork","TCP:keycloak:8080"]
+    ports: ["127.0.0.1:${SSO_APP_A_PORT:-11000}:11000","127.0.0.1:${SSO_APP_B_PORT:-21000}:21000"]
     restart: unless-stopped
   app-a:
     image: eclipse-temurin:21-jre-jammy
@@ -57,11 +61,11 @@ services:
     restart: unless-stopped
     command: ["java","-jar","/app.jar"]
     environment:
-      KEYCLOAK_URL: http://127.0.0.1:18081
+      KEYCLOAK_URL: http://127.0.0.1:${SSO_KC_PORT:-18081}
       KEYCLOAK_ADMIN_USERNAME: regadmin
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
       SERVER_PORT: 11000
-      OTHER_APP_URL: ${APP_B_PUBLIC_URL:-http://appb.tbk.com}
+      OTHER_APP_URL: ${APP_B_PUBLIC_URL:-http://appb.tbk.com${SSO_DOMAINS_PORT:+:${SSO_DOMAINS_PORT}}}
       APP_A_DB_URL: jdbc:postgresql://postgres:5432/registration_lab?currentSchema=app_a
       APP_A_DB_USER: reglab
       APP_A_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
@@ -79,11 +83,11 @@ services:
     restart: unless-stopped
     command: ["java","-jar","/app.jar"]
     environment:
-      KEYCLOAK_URL: http://127.0.0.1:18081
+      KEYCLOAK_URL: http://127.0.0.1:${SSO_KC_PORT:-18081}
       KEYCLOAK_ADMIN_USERNAME: regadmin
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
       SERVER_PORT: 21000
-      OTHER_APP_URL: ${APP_A_PUBLIC_URL:-http://appa.tbk.com}
+      OTHER_APP_URL: ${APP_A_PUBLIC_URL:-http://appa.tbk.com${SSO_DOMAINS_PORT:+:${SSO_DOMAINS_PORT}}}
       APP_B_DB_URL: jdbc:postgresql://postgres:5432/registration_lab?currentSchema=app_b
       APP_B_DB_USER: reglab
       APP_B_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
@@ -92,8 +96,13 @@ services:
   domains:
     depends_on: [bridge]
     image: nginx:alpine
-    ports: ["127.0.0.1:80:80"]
+    ports: ["127.0.0.1:${SSO_DOMAINS_PORT:-80}:80"]
     volumes: ["../nginx/docker-domains.conf:/etc/nginx/conf.d/default.conf:ro"]
     restart: unless-stopped
 volumes:
   pg: {}
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: "${IAM_CH03_ADVANCED_SUBNET:-10.241.32.0/24}"

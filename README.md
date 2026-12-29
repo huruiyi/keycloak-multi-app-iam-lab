@@ -36,6 +36,8 @@ cd keycloak-multi-app-iam-lab
 
 ## 在第 03 章演示单点登出（SLO）
 
+[基础实验](chapters/03-sso/README.md)和[进阶实验](chapters/03-sso/advanced/README.md)有各自的 Compose 入口。根目录的章节脚本运行基础实验。
+
 1. 用 `lisi` / `lisi` 登录 [App A](http://localhost:18301/)，点击「打开 App B」。新标签页会自动登录同一账号。
 2. 在任意一边点击「单点登出」。回到另一个标签页刷新，确认它也回到 Keycloak 登录页。已打开的页面在下次请求时反映会话状态。
 3. 用第 02 章对照测试。两个应用都用 `zhangsan` / `zhangsan` 分别登录，退出其中一个，另一个仍可使用。
