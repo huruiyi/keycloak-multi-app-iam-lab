@@ -1,0 +1,99 @@
+name: sso-slo-domains
+services:
+  postgres:
+    image: postgres:16
+    ports: ["127.0.0.1:15433:5432"]
+    environment:
+      POSTGRES_DB: registration_lab
+      POSTGRES_USER: reglab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U reglab -d registration_lab"]
+      interval: 3s
+      retries: 30
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ../registration-lab/bootstrap.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+      - ../postgres:/lab-schema:ro
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    ports: ["127.0.0.1:18081:8080"]
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: regadmin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
+      APP_A_CLIENT_SECRET: ${APP_A_CLIENT_SECRET:?Set APP_A_CLIENT_SECRET}
+      APP_B_CLIENT_SECRET: ${APP_B_CLIENT_SECRET:?Set APP_B_CLIENT_SECRET}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_lab
+      KC_DB_USERNAME: reglab
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./realm.json:/opt/keycloak/data/import/fairy.vip-realm.json:ro
+  profile:
+    image: python:3.12-slim
+    depends_on: [keycloak]
+    environment:
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
+    volumes: ["./profile.py:/profile.py:ro"]
+    command: ["python", "/profile.py"]
+  bridge:
+    image: alpine/socat:latest
+    command: ["TCP-LISTEN:18081,bind=127.0.0.1,reuseaddr,fork","TCP:keycloak:8080"]
+    ports: ["127.0.0.1:11000:11000","127.0.0.1:21000:21000"]
+    restart: unless-stopped
+  app-a:
+    image: eclipse-temurin:21-jre-jammy
+    volumes: ["../../backend/app-a/target/app-a-1.0.0.jar:/app.jar:ro"]
+    depends_on:
+      bridge:
+        condition: service_started
+      profile:
+        condition: service_completed_successfully
+    network_mode: service:bridge
+    restart: unless-stopped
+    command: ["java","-jar","/app.jar"]
+    environment:
+      KEYCLOAK_URL: http://127.0.0.1:18081
+      KEYCLOAK_ADMIN_USERNAME: regadmin
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
+      SERVER_PORT: 11000
+      OTHER_APP_URL: ${APP_B_PUBLIC_URL:-http://appb.tbk.com}
+      APP_A_DB_URL: jdbc:postgresql://postgres:5432/registration_lab?currentSchema=app_a
+      APP_A_DB_USER: reglab
+      APP_A_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      APP_A_CLIENT_SECRET: ${APP_A_CLIENT_SECRET:?Set APP_A_CLIENT_SECRET}
+      REGISTRATION_EXCLUSIVEREMOTEWRITES: "true"
+  app-b:
+    image: eclipse-temurin:21-jre-jammy
+    volumes: ["../../backend/app-b/target/app-b-1.0.0.jar:/app.jar:ro"]
+    depends_on:
+      bridge:
+        condition: service_started
+      profile:
+        condition: service_completed_successfully
+    network_mode: service:bridge
+    restart: unless-stopped
+    command: ["java","-jar","/app.jar"]
+    environment:
+      KEYCLOAK_URL: http://127.0.0.1:18081
+      KEYCLOAK_ADMIN_USERNAME: regadmin
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
+      SERVER_PORT: 21000
+      OTHER_APP_URL: ${APP_A_PUBLIC_URL:-http://appa.tbk.com}
+      APP_B_DB_URL: jdbc:postgresql://postgres:5432/registration_lab?currentSchema=app_b
+      APP_B_DB_USER: reglab
+      APP_B_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      APP_B_CLIENT_SECRET: ${APP_B_CLIENT_SECRET:?Set APP_B_CLIENT_SECRET}
+      REGISTRATION_EXCLUSIVEREMOTEWRITES: "true"
+  domains:
+    depends_on: [bridge]
+    image: nginx:alpine
+    ports: ["127.0.0.1:80:80"]
+    volumes: ["../nginx/docker-domains.conf:/etc/nginx/conf.d/default.conf:ro"]
+    restart: unless-stopped
+volumes:
+  pg: {}

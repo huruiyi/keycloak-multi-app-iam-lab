@@ -1,0 +1,19 @@
+project=registration-lab-1798470163-21117-24926
+keycloak_requested=23.0.0
+commit=c3aee6c431fafb24c29759aaefa3344d7d335281
+started_utc=2026-12-28T15:02:43Z
+Keycloak 23.0.0
+JVM: 17.0.9 (Red Hat, Inc. OpenJDK 64-Bit Server VM 17.0.9+9-LTS)
+OS: Linux 6.18.58.1-microsoft-standard-WSL2 amd64
+PASS app-a Surefire tests=27, isolated=22
+PASS app-b Surefire tests=27, isolated=22
+PASS database verification: 13 winners, 13 completed journals, matching Keycloak IDs and BCrypt hashes; no additional local users or unresolved saga rows
+PASS OIDC/SSO/SLO app-a->app-b; account mutation HTTP 400, ownership unchanged
+PASS OIDC/SSO/SLO app-b->app-a; account mutation HTTP 400, ownership unchanged
+PASS app-a concurrent same key and client response dropped; completed replay
+PASS app-b concurrent same key and client response dropped; completed replay
+PASS actual review SQL: both actions, confirmed and unconfirmed cases, audit event; no remote replay
+PASS pg restart: 24 recovered attempts across A/B; no owned orphan remains
+PASS kc restart: 24 recovered attempts across A/B; no owned orphan remains
+finished_utc=2026-12-28T15:08:43Z
+exit_code=0

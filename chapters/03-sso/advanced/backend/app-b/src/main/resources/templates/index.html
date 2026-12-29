@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>App B - 欢迎页</title>
+    <link rel="stylesheet" href="/css/lab.css">
+    <script src="/js/index.js"></script>
+</head>
+<body class="app-b entry">
+    <main class="container">
+        <div class="art" aria-hidden="true"><span>B</span></div>
+        <section class="entry-content">
+            <div th:if="${!authenticated}">
+                <h1>登录 App B</h1>
+                <p>使用同一个账户访问 App A 和 App B。</p>
+                <div class="actions">
+                    <a href="/oauth2/authorization/keycloak" class="btn">通过 Keycloak 登录</a>
+                    <a href="/users/register" class="btn secondary">注册新账户</a>
+                </div>
+            </div>
+            <div th:if="${authenticated}">
+                <h1>欢迎回来</h1>
+                <p>已登录账户 <strong th:text="${username}"></strong></p>
+                <div class="actions">
+                    <a href="/home" class="btn">进入 App B</a>
+                    <a th:href="${otherAppUrl} + '/home'" class="btn secondary">切换到 App A</a>
+                </div>
+                <details><summary>会话诊断</summary>
+                    <div class="actions">
+                        <button type="button" onclick="testSessionStatus()">测试会话状态</button>
+                        <button type="button" onclick="clearLogoutSignals()">清理退出信号</button>
+                    </div>
+                    <pre id="debug-output"></pre>
+                </details>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

@@ -1,0 +1,40 @@
+name: Registration isolation
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'backend/app-a/**'
+      - 'backend/app-b/**'
+      - 'infrastructure/registration-lab/**'
+      - 'infrastructure/postgres/**'
+      - 'scripts/test-registration-*.sh'
+      - 'scripts/check-registration-parity.py'
+      - 'pom.xml'
+      - '.github/workflows/registration-isolated-once.yml'
+permissions:
+  contents: read
+jobs:
+  registration-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: App A/B registration implementation parity
+        run: python3 scripts/check-registration-parity.py
+      - name: Verifier regression tests (without services)
+        run: python3 -m unittest discover -s infrastructure/registration-lab -p test_verify.py -v
+      - name: Real PostgreSQL, Keycloak, Maven build, dual-app concurrency and recovery
+        shell: bash
+        env:
+          REGISTRATION_EVIDENCE_DIR: ${{ runner.temp }}/registration-lab-evidence
+        run: bash scripts/test-registration-isolated.sh
+      - name: Retain observed results, even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registration-isolation-evidence-26.8.4
+          path: ${{ runner.temp }}/registration-lab-evidence/
+          if-no-files-found: warn
+          retention-days: 7

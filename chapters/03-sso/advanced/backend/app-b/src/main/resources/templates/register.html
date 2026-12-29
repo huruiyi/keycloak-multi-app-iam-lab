@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户注册 - App B</title>
+    <link rel="stylesheet" href="/css/lab.css">
+</head>
+<body class="app-b form-page">
+    <div class="container">
+        <h1>注册 App B 账户</h1>
+
+        <!-- 显示Flash消息 -->
+        <div th:if="${error}" class="error">
+            <span th:text="${error}"></span>
+        </div>
+
+        <div th:if="${registrationSuccess}" class="success">
+            <strong>🎉 注册成功！</strong><br>
+            您已成功注册账户：<span th:text="${username}"></span><br>
+            正在跳转到登录页面...
+        </div>
+
+        <p class="info">注册后，同一账户可用于 App A 和 App B。</p>
+
+        <div id="error-message" class="error" style="display: none;"></div>
+        <div id="success-message" class="success" style="display: none;"></div>
+
+        <form id="registerForm" action="/users/register" method="POST" onsubmit="return handleSubmit(event)">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <input type="hidden" name="registrationKey" th:value="${registrationKey}" />
+
+            <div class="form-group">
+                <label for="username">用户名:</label>
+                <input type="text" id="username" name="username" required
+                       placeholder="3–20 位字母、数字或下划线" autocomplete="username" pattern="[a-zA-Z0-9_]{3,20}"
+                       title="用户名只能包含字母、数字和下划线，长度3-20字符">
+            </div>
+
+            <div class="form-group">
+                <label for="email">邮箱:</label>
+                <input autocomplete="email" type="email" id="email" name="email" required>
+            </div>
+
+            <div class="form-group">
+                <label for="password">密码:</label>
+                <input autocomplete="new-password" type="password" id="password" name="password" required
+                       minlength="6"
+                       title="密码长度至少6字符">
+            </div>
+
+            <div class="form-group">
+                <label for="confirmPassword">确认密码:</label>
+                <input autocomplete="new-password" type="password" id="confirmPassword" name="confirmPassword" required>
+            </div>
+
+            <button type="submit" class="btn">注册账户</button>
+        </form>
+
+        <div class="back-link">
+            <a href="/">← 返回首页</a>
+        </div>
+    </div>
+
+    <script src="/js/register.js"></script>
+</body>
+</html>

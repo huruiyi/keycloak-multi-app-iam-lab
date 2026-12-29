@@ -1,0 +1,21 @@
+{
+  "name": "sso-slo-browser-tests",
+  "private": true,
+  "packageManager": "pnpm@12.6.0",
+  "scripts": {
+    "test": "node scripts/browser.mjs",
+    "lint": "eslint frontend scripts/*.mjs",
+    "format": "prettier --write frontend scripts/*.mjs",
+    "format:check": "prettier --check frontend scripts/*.mjs",
+    "typecheck": "node scripts/compile.mjs --check",
+    "build": "node scripts/compile.mjs",
+    "test:session": "node scripts/session.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0",
+    "@typescript-eslint/parser": "8.76.0",
+    "eslint": "9.39.1",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3"
+  }
+}

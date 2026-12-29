@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.appa.mapper.RegistrationAttemptMapper">
+    <select id="countExisting" resultType="long">
+        SELECT count(*) FROM users WHERE lower(username)=lower(#{username}) OR lower(email)=lower(#{email})
+    </select>
+    <insert id="insertAttempt">
+        INSERT INTO registration_attempt
+          (attempt_id, ownership_token, app_owner, keycloak_target, username, email, state, next_attempt_at)
+        VALUES (CAST(#{id} AS uuid), CAST(#{ownershipToken} AS uuid), #{owner}, #{target},
+                #{username}, #{email}, 'RESERVED', now() + interval '5 minutes')
+    </insert>
+    <select id="findAttempt" resultType="map" useCache="false" flushCache="true">
+        SELECT CAST(attempt_id AS text) AS attempt_id, CAST(ownership_token AS text) AS ownership_token,
+               app_owner, keycloak_target, username, email, state, keycloak_user_id, retry_count, last_error
+        FROM registration_attempt WHERE attempt_id=CAST(#{id} AS uuid)
+    </select>
+    <select id="lockAttempt" resultType="map" useCache="false" flushCache="true" timeout="5">
+        SELECT CAST(attempt_id AS text) AS attempt_id, CAST(ownership_token AS text) AS ownership_token,
+               app_owner, keycloak_target, username, email, state, keycloak_user_id, retry_count, last_error
+        FROM registration_attempt WHERE attempt_id=CAST(#{id} AS uuid) FOR UPDATE
+    </select>
+    <select id="countLinked" resultType="long" useCache="false" flushCache="true">
+        SELECT count(*) FROM users WHERE keycloak_user_id=#{remoteId}
+    </select>
+    <select id="countMatching" resultType="long" useCache="false" flushCache="true">
+        SELECT count(*) FROM users WHERE keycloak_user_id=#{remoteId}
+          AND lower(username)=lower(#{username}) AND lower(email)=lower(#{email})
+    </select>
+    <select id="isDue" resultType="boolean" useCache="false" flushCache="true">
+        SELECT next_attempt_at &lt;= clock_timestamp() FROM registration_attempt WHERE attempt_id=CAST(#{id} AS uuid)
+    </select>
+    <insert id="insertLocal">
+        INSERT INTO users (username,email,password,keycloak_user_id)
+        VALUES (#{username},#{email},#{passwordHash},#{remoteId})
+    </insert>
+    <update id="move">
+        UPDATE registration_attempt SET state=#{state}, keycloak_user_id=#{remoteId,jdbcType=VARCHAR},
+            retry_count=#{retries}, last_error=#{error,jdbcType=VARCHAR}, updated_at=now(),
+            recovery_claim_until=NULL,
+            next_attempt_at=now() + (CAST(#{delay} AS bigint) * interval '1 second')
+        WHERE attempt_id=CAST(#{id} AS uuid)
+    </update>
+    <select id="dueIds" resultType="string" useCache="false" flushCache="true" affectData="true">
+        WITH candidates AS (
+            SELECT attempt_id FROM registration_attempt
+            WHERE app_owner=#{owner} AND state IN ('RESERVED','CREATING','COMPENSATING','LOCAL_COMMITTED')
+              AND next_attempt_at &lt;= clock_timestamp()
+              AND (recovery_claim_until IS NULL OR recovery_claim_until &lt;= clock_timestamp())
+            ORDER BY next_attempt_at, attempt_id LIMIT 4 FOR UPDATE SKIP LOCKED
+        )
+        UPDATE registration_attempt a
+        SET recovery_claim_until=clock_timestamp() + interval '5 minutes'
+        FROM candidates c WHERE a.attempt_id=c.attempt_id
+        RETURNING CAST(a.attempt_id AS text)
+    </select>
+    <insert id="recordReviewEvent">
+        INSERT INTO registration_review_event(attempt_id,event_code,actor)
+        SELECT attempt_id, #{finding}, 'AUTO_READ_ONLY'
+        FROM registration_attempt WHERE attempt_id=CAST(#{id} AS uuid)
+          AND state='REVIEW_REQUIRED' AND review_observation IS DISTINCT FROM #{finding}
+    </insert>
+    <update id="observeReview">
+        UPDATE registration_attempt SET review_observation=#{finding}, review_checked_at=clock_timestamp(),
+              keycloak_user_id=COALESCE(keycloak_user_id, #{remoteId,jdbcType=VARCHAR}),
+              next_attempt_at=clock_timestamp()+interval '5 minutes', recovery_claim_until=NULL
+        WHERE attempt_id=CAST(#{id} AS uuid) AND state='REVIEW_REQUIRED'
+    </update>
+    <select id="reviewDueIds" resultType="string" useCache="false" flushCache="true" affectData="true">
+        WITH candidates AS (
+            SELECT attempt_id FROM registration_attempt
+            WHERE app_owner=#{owner} AND state='REVIEW_REQUIRED' AND next_attempt_at &lt;= clock_timestamp()
+             AND (recovery_claim_until IS NULL OR recovery_claim_until &lt;= clock_timestamp())
+            ORDER BY next_attempt_at,attempt_id LIMIT 4 FOR UPDATE SKIP LOCKED
+        )
+        UPDATE registration_attempt a SET recovery_claim_until=clock_timestamp()+interval '5 minutes'
+        FROM candidates c WHERE a.attempt_id=c.attempt_id RETURNING CAST(a.attempt_id AS text)
+    </select>
+    <select id="stateCounts" resultType="map" useCache="false" flushCache="true">
+        SELECT state, count(*) AS total,
+          CAST(extract(epoch FROM (clock_timestamp()-min(created_at))) AS bigint) AS oldest_seconds
+        FROM registration_attempt WHERE app_owner=#{owner}
+          AND state IN ('RESERVED','CREATING','COMPENSATING','LOCAL_COMMITTED','REVIEW_REQUIRED')
+        GROUP BY state
+    </select>
+</mapper>

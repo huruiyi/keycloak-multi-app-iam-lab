@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <th:block th:replace="~{fragments/head :: head}"></th:block>
+    <title>退出成功 - App A</title>
+    <script src="/js/logout-success.js"></script>
+</head>
+<body class="app-a result">
+    <div class="container">
+        <div class="welcome-card">
+            <h1>✅ 退出成功</h1>
+            <p>您已成功退出 <strong>App A</strong></p>
+            <p>
+                <span id="countdown">3</span> 秒后自动跳转到首页...
+            </p>
+            
+            <div>
+                <a href="/" class="btn">立即返回首页</a>
+                <a href="http://appb.tbk.com/" th:href="${otherAppUrl} + '/'" class="btn secondary">访问 App B</a>
+            </div>
+            
+            <div class="note">
+                <p>💡 <strong>单点登出提示:</strong></p>
+                <ul>
+                    <li>您已从所有应用中退出登录</li>
+                    <li>访问任何应用都需要重新登录</li>
+                    <li>您的会话已安全清除</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/logout-success-timer.js"></script>
+</body>
+</html>
