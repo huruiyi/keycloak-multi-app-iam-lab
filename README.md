@@ -29,14 +29,14 @@ cd keycloak-multi-app-iam-lab
 |:--|:--|
 | 再次检查所有登录入口 | `.\scripts\chapters.ps1 test` |
 | 查看各章运行状态 | `docker compose ls` |
-| 单独停止第 03 章 | `docker compose -f chapters/03-sso/compose.yml down` |
+| 停止第 03 章基础实验 | `docker compose -f chapters/03-sso/compose.yml --profile basic down` |
 | 停止全部八章并保留数据 | `.\scripts\chapters.ps1 down` |
 
 宿主机共使用 24 个端口。第 01 章使用 `18101`，第 02 章使用 `18201`、`18202`，第 03 至 08 章分别使用 `18300–18302`、`18400–18402`、`18500–18502`、`18600–18603`、`18700–18703`、`18800–18803`。各章的 PostgreSQL 只在本章 Docker 网络内监听 `5432`。应用通过独立的宿主机端口映射到各自容器的 `8080`。
 
 ## 在第 03 章演示单点登出（SLO）
 
-[基础实验](chapters/03-sso/README.md)和[进阶实验](chapters/03-sso/advanced/README.md)有各自的 Compose 入口。根目录的章节脚本运行基础实验。
+[第 03 章启动指南](chapters/03-sso/README.md)列出了仅启动基础、仅启动高级和同时启动两套环境的命令。批量章节脚本仍运行基础实验。
 
 1. 用 `lisi` / `lisi` 登录 [App A](http://localhost:18301/)，点击「打开 App B」。新标签页会自动登录同一账号。
 2. 在任意一边点击「单点登出」。回到另一个标签页刷新，确认它也回到 Keycloak 登录页。已打开的页面在下次请求时反映会话状态。
@@ -56,17 +56,17 @@ cd keycloak-multi-app-iam-lab
 
 可以将任意一个章节目录单独复制到仓库外，或在 IDE 中直接打开该章的 `pom.xml`。每章自带 `src/`、`infrastructure/`、`Dockerfile`、`compose.yml` 和本章所需的 Realm 配置。章内多个应用使用本章的同一份构建产物，由 Compose 分别配置客户端、数据库和会话。
 
-以第 03 章为例，在仓库根目录进入章节并启动。
+第 03 章将基础实验的 Maven 项目放在 `basic/backend/`，独立的 Nginx 前端放在 `basic/frontend/`，高级实验在 `advanced/`。单独开发基础实验时，从仓库根目录执行以下命令。
 
 ```powershell
-cd chapters/03-sso
+cd chapters/03-sso/basic
 docker compose up --build -d
 docker compose ps
 ```
 
 Docker 会在章内构建应用并启动依赖。容器进入 `running` 后，Spring Boot 还需要几秒钟启动。可用 `docker compose logs -f app-a app-b` 查看两个应用的 `Started DemoApplication` 日志，再打开 [App A](http://localhost:18301/) 和 [App B](http://localhost:18302/)。请使用 `localhost`，与 Keycloak 回调地址一致。修改本章源码后，再次执行 `docker compose up --build -d`。查看日志用 `docker compose logs -f`，停止用 `docker compose down`。
 
-使用本机 JDK 21 和 Maven 时，在章节目录执行 `mvn clean verify`，可执行 JAR 生成在本章的 `target/`。根目录 [pom.xml](pom.xml) 仅用于聚合构建，在根目录执行 `mvn clean verify` 可一次构建八章。从根目录也可用 `docker compose -f chapters/03-sso/compose.yml up --build -d` 指定单章。
+使用本机 JDK 21 和 Maven 时，在 Maven 项目目录（第 03 章基础实验为 `basic/backend/`）执行 `mvn clean verify`，可执行 JAR 生成在本章的 `target/`。根目录 [pom.xml](pom.xml) 仅用于聚合构建，在根目录执行 `mvn clean verify` 可一次构建八章。从根目录也可用 `docker compose -f chapters/03-sso/compose.yml --profile basic up --build -d` 指定单章。
 
 `down` 保留数据。Keycloak Realm 文件和本地演示账号仅在首次初始化时写入。旧数据卷会沿用之前设置的密码和客户端配置。要恢复某章的初始数据，在该章执行 `docker compose down -v` 后重新启动。该操作会清空此章数据库以及 Keycloak 中的本章用户和配置。
 
@@ -91,7 +91,7 @@ Docker 会在章内构建应用并启动依赖。容器进入 `running` 后，Sp
 
 1. **单应用登录。** 用 `zhangsan / zhangsan` 登录，查看当前角色并审核单据。应用用 Spring Security 表单认证，密码以 BCrypt 哈希保存。
 2. **双应用独立登录。** App A 和 App B 均使用 `zhangsan / zhangsan`。在同一浏览器依次打开两套系统，第二套系统要求单独登录。分别审核一条单据，状态仅写入当前应用数据库。
-3. **SSO 和业务用户映射。** 可先运行 `docker compose -f chapters/03-sso/compose.yml up -d keycloak`，进入控制台查看 `demo` Realm 的两个 Client。启动全章后，用 `lisi / lisi` 登录 App A，再打开 App B。两边 `/api/me` 的 `subject` 相同，各自首次访问时按该 `sub` 建立本地映射。在任一应用点击「单点登出」后，重新访问两个应用都会要求登录。Keycloak 登录页开放注册。另用 `iam-admin / iam-admin` 登录，在「应用账号」停用已映射用户，该应用的现有会话也会失去业务访问权限。
+3. **SSO 和业务用户映射。** 可先运行 `docker compose -f chapters/03-sso/compose.yml --profile basic up -d keycloak`，进入控制台查看 `demo` Realm 的两个 Client。启动全章后，用 `lisi / lisi` 登录 App A，再打开 App B。两边 `/api/me` 的 `subject` 相同，各自首次访问时按该 `sub` 建立本地映射。在任一应用点击「单点登出」后，重新访问两个应用都会要求登录。Keycloak 登录页开放注册。另用 `iam-admin / iam-admin` 登录，在「应用账号」停用已映射用户，该应用的现有会话也会失去业务访问权限。
 4. **应用独立授权。** 同一个张三在 App A 是采购管理员，在 App B 是供应商普通用户。打开「业务单据」比较可见记录和审核按钮。李四使用 `lisi / lisi`，在 App B 有管理权限。目标账号在相应应用首次登录后，管理员可在当前应用授予或撤销角色。
 5. **统一用户中心与多租户。** 用张三登录，切换北辰科技与海岳集团，再切换组织。北辰的张三可在 App A 审核全租户单据。海岳的张三在 App A 仅能审核所属组织的单据，在 App B 有租户范围的审核权限。远山商贸只对李四开放。用户中心集中保存用户资料、租户和组织关系，两个应用以只读账号查询该目录，并在各自数据库维护租户角色、菜单、按钮和业务数据。
 6. **集中授权与生命周期。** 用 `iam-admin / iam-admin` 打开权限中心的「用户与统一授权」，创建用户、设置临时密码、分配租户与组织、授予应用角色，再启用账号。用户首次登录时需要修改临时密码。还可以改资料、重置密码、清除 SSO 会话或离职归档。归档会停用 Keycloak 账号并移除成员关系和角色，保留业务身份和审计记录。禁用和离职先更新目录再撤销 Keycloak 会话。如果 Keycloak 请求失败，中心会拒绝该账号的业务请求，管理员可以重试相同操作。业务应用调用中心获取用户上下文和权限，实时检查令牌的签名、发行者、受众及调用应用。

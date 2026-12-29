@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>无法访问</title>
+    <link rel="stylesheet" href="/app.css">
+    <script type="module" src="/app.js"></script>
+</head>
+<body class="centered">
+<main class="card message" id="forbidden"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Z"/><circle cx="12" cy="10" r="1.6" fill="currentColor"/><path d="M12 12v3"/></svg></span>
+    <h1>当前账号无法访问 · 403</h1><p id="account-name"></p>
+    <p>当前账号无权执行此操作，或页面已过期。如果应用账号已停用，请联系管理员启用后重试。</p>
+    <p>切换账号会同时退出本章 App A 和 App B。</p>
+    <nav><form method="post" action="/logout"><button class="primary" type="submit" disabled>退出并切换账号</button></form>
+        <a href="/">重试访问首页</a></nav>
+</main>
+</body>
+</html>

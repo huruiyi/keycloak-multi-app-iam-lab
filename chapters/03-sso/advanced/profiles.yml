@@ -1,0 +1,8 @@
+services:
+  advanced-postgres: {profiles: [advanced]}
+  advanced-keycloak: {profiles: [advanced]}
+  advanced-profile: {profiles: [advanced]}
+  advanced-bridge: {profiles: [advanced]}
+  advanced-app-a: {profiles: [advanced]}
+  advanced-app-b: {profiles: [advanced]}
+  advanced-domains: {profiles: [advanced]}

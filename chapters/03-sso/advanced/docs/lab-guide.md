@@ -57,7 +57,7 @@
 App A 和 App B 的导航始终按 A、B 排列，白底项表示当前应用。导航地址由部署配置提供。默认入口为 [App A](http://appa.tbk.com/) 和 [App B](http://appb.tbk.com/)。
 
 1. 在管理员 PowerShell 中运行 `./scripts/set-local-hosts.ps1`，将两个域名解析到 `127.0.0.1`。也可按 [hosts 示例](../infrastructure/hosts/hosts.txt) 手动添加。
-2. 在进阶实验目录（`chapters/03-sso/advanced`）用 JDK 21 和 Maven 打包。首次启动时生成本地凭据，之后复用同一文件。默认目录为 `%TEMP%\iam-ch03-advanced`。系统临时文件清理可能移除其中的文件；长期使用的凭据请另行保存。
+2. 在进阶实验目录（`chapters/03-sso/advanced`）使用 Docker 从源码构建两个 Java 应用。首次启动时生成本地凭据，之后复用同一文件。默认目录为 `%TEMP%\iam-ch03-advanced`。系统临时文件清理可能移除其中的文件；长期使用的凭据请另行保存。
 
 ```powershell
 # 可在当前 PowerShell 设置 $env:SSO_SLO_RUNTIME_DIR，选择仓库外的运行目录。
@@ -71,9 +71,7 @@ if (!(Test-Path -LiteralPath $envFile)) {
         ForEach-Object { "$_=$([guid]::NewGuid().ToString('N'))" } |
         Set-Content -LiteralPath $envFile -Encoding ascii
 }
-mvn -B package -DskipTests
-if ($LASTEXITCODE) { throw 'Maven build failed' }
-docker compose --env-file "$envFile" -f infrastructure/local/compose.yml up -d
+docker compose --env-file "$envFile" -f infrastructure/local/compose.yml up --build -d
 docker compose --env-file "$envFile" -f infrastructure/local/compose.yml ps -a
 ```
 
@@ -93,7 +91,7 @@ APP_B_PUBLIC_URL=http://127.0.0.1:31932
 
 个人主页的“应用信息”显示当前请求的域名和端口。例如，通过 `http://appa.tbk.com/` 访问时显示 `appa.tbk.com` 和 `80`，通过 `http://127.0.0.1:11000/` 访问时显示 `127.0.0.1` 和 `11000`。Nginx 向应用转发浏览器的 Host，包括显式端口。
 
-首次启动导入 [fairy.vip Realm](../infrastructure/local/realm.json)，随后 profile 服务配置注册属性并以 0 退出。登录回调路径为 `/login/oauth2/code/keycloak`，退出回调路径为 `/logout-success`。两个客户端各自允许本应用的域名和直接访问地址。后端登出通知使用 Docker 网络内的 `bridge:11000` 和 `bridge:21000`。已有 Realm 请在客户端设置中同步相应 URI，并核对凭据。
+首次启动导入 [fairy.vip Realm](../infrastructure/local/realm.json)，随后 `advanced-profile` 服务配置注册属性并以 0 退出。登录回调路径为 `/login/oauth2/code/keycloak`，退出回调路径为 `/logout-success`。两个客户端各自允许本应用的域名和直接访问地址。后端登出通知使用 Docker 网络内的 `bridge:11000` 和 `bridge:21000`。已有 Realm 请在客户端设置中同步相应 URI，并核对凭据。
 
 使用 IP 入口时，可在外置运行目录的 `domains.env` 中设置 `APP_A_PUBLIC_URL=http://127.0.0.1:11000` 和 `APP_B_PUBLIC_URL=http://127.0.0.1:21000` 后重新执行 Compose。使用本机 Java 进程时，在各进程内设置 `OTHER_APP_URL` 为对方的浏览器访问地址，例如 App A 使用 `http://localhost:20000`。地址末尾省略斜杠。
 

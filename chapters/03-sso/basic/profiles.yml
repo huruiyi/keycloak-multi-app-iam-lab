@@ -1,0 +1,6 @@
+services:
+  postgres: {profiles: [basic]}
+  keycloak: {profiles: [basic]}
+  app-a: {profiles: [basic]}
+  app-b: {profiles: [basic]}
+  frontend: {profiles: [basic]}

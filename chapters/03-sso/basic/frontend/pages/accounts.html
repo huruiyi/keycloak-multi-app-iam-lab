@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>应用账号</title>
+    <link rel="stylesheet" href="/app.css">
+    <script type="module" src="/app.js"></script>
+</head>
+<body>
+<main class="container subpage">
+    <p><a id="title" href="/">返回首页</a></p>
+    <section class="card panel"><h1>应用账号</h1>
+        <table class="accounts"><thead><tr><th>用户名</th><th>OIDC sub</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="rows"></tbody>
+        </table>
+        <template id="account-row"><tr><td></td><td><code></code></td><td><span class="status"></span></td>
+            <td><form method="post" action="/admin/accounts">
+                <input type="hidden" name="target"><input type="hidden" name="enabled">
+                <button type="submit" disabled></button>
+            </form></td></tr></template>
+    </section>
+</main>
+</body>
+</html>

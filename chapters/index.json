@@ -12,6 +12,7 @@
   {
     "number": 3,
     "dir": "03-sso",
+    "batchCompose": "basic/compose.yml",
     "title": "OIDC 单点登录、用户映射、单点登出"
   },
   {

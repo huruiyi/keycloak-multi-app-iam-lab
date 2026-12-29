@@ -53,11 +53,15 @@ if ($Chapters) {
     $files = $files | Where-Object { [int]$_.Directory.Name.Split('-')[0] -in $Chapters }
 }
 $definitions = foreach ($file in $files) {
-    $config = Get-ChapterConfig $file.FullName
+    $chapter = $catalog | Where-Object dir -eq $file.Directory.Name
+    $composeFile = if ($chapter.batchCompose) {
+        Join-Path $file.DirectoryName $chapter.batchCompose
+    } else { $file.FullName }
+    $config = Get-ChapterConfig $composeFile
     $name = $config.name
     Register-ChapterResource "project $name" $file.Directory.Name
     if ($Action -eq 'down') {
-        [pscustomobject]@{ Name = $name; File = $file.FullName }
+        [pscustomobject]@{ Name = $name; File = $composeFile }
         continue
     }
     Register-ChapterResource "network $($config.networks.default.name)" $name
@@ -74,7 +78,7 @@ $definitions = foreach ($file in $files) {
         }
         if ($envConfig.DEMO_APP_CODE) {
             Register-ChapterResource "session cookie $($envConfig.DEMO_SESSION_COOKIE)" $owner
-            $url = "http://localhost:$($service.ports[0].published)"
+            $url = if ($service.ports) { "http://localhost:$($service.ports[0].published)" } else { $envConfig.DEMO_PUBLIC_URL }
             $login = "$url/login"
             if ($envConfig.DEMO_ISSUER) {
                 $login = "$($envConfig.DEMO_ISSUER)/protocol/openid-connect/auth"
@@ -83,7 +87,7 @@ $definitions = foreach ($file in $files) {
         }
     }
     if (!$apps) { throw "No application endpoints configured for $name" }
-    [pscustomobject]@{ Name = $name; File = $file.FullName; Apps = @($apps) }
+    [pscustomobject]@{ Name = $name; File = $composeFile; Apps = @($apps) }
 }
 
 $runChapter = {

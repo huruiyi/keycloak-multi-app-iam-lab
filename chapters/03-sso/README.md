@@ -1,49 +1,36 @@
-# 第 03 章 · OIDC 单点登录、用户映射、单点登出
+# 第 03 章 · 单点登录与单点登出
 
-在本目录运行 `docker compose up --build -d`。首次启动会初始化 PostgreSQL 并导入本章 Keycloak Realm。查看启动日志用 `docker compose logs -f`，停止用 `docker compose down`。
+| 实验 | App A | App B | Keycloak |
+| --- | --- | --- | --- |
+| [基础 · 用户映射与单点登出](basic/README.md) | [18301](http://localhost:18301/) | [18302](http://localhost:18302/) | [18300 · demo](http://localhost:18300/ch03/admin/) |
+| [高级 · 双应用会话与后端登出通知](advanced/README.md) | [31931](http://127.0.0.1:31931/) | [31932](http://127.0.0.1:31932/) | [31930 · fairy.vip](http://127.0.0.1:31930/admin/) |
 
-本页是基础实验。完成后可进入[进阶实验 · 双应用 SSO/SLO](advanced/README.md)，用独立 Realm 验证双向登录、后端登出通知和多标签会话失效。
+在本目录执行以下 PowerShell 命令。章根的 [compose.yml](compose.yml) 通过 `basic` 和 `advanced` 两个 profile 选择服务。两个实验使用独立的网络、数据库和 Realm。Docker 直接从源码构建应用。
 
-## 测试账号
+**仅启动基础实验**
 
-本章预置账号的初始密码与用户名相同，仅供本地学习。
+```powershell
+docker compose --profile basic up --build -d --wait
+```
 
-| 系统（点击访问） | 端口 | 入口 | 账户 | 初始密码 | 可访问页面与用途 |
-|:--|:--|:--|:--|:--|:--|
-| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | 18301、18302 | [/](http://localhost:18301/)、[/](http://localhost:18302/) | `zhangsan` | `zhangsan` | 登录 A 后直接访问 B，退出后检查两边的会话 |
-| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | 18301、18302 | [/](http://localhost:18301/)、[/](http://localhost:18302/) | `lisi` | `lisi` | 换成李四登录，对比两个应用中同一用户的 `subject` |
-| [App A](http://localhost:18301/)、[App B](http://localhost:18302/) | 18301、18302 | [/](http://localhost:18301/)、[/](http://localhost:18302/) | `iam-admin` | `iam-admin` | 在「应用账号」中启用或停用已映射的用户 |
-| [Keycloak 控制台](http://localhost:18300/ch03/admin/) | 18300 | [/ch03/admin/](http://localhost:18300/ch03/admin/) | `admin` | `admin` | 查看 `demo` Realm 的用户和客户端 |
+**仅启动高级实验**
 
-## 测试步骤
+```powershell
+$envFile = ./advanced/scripts/initialize-compose-env.ps1
+docker compose --env-file "$envFile" --profile advanced up --build -d --wait
+```
 
-### 单点登录与单点登出（SLO）
+**同时启动两个实验**
 
-1. 用 `lisi` / `lisi` 登录 App A，点击「打开 App B」。新标签页直接进入 App B。两个应用的 `/api/me` 应返回相同的 `subject`。
-2. 在 App B 点击「单点登出」。Keycloak 结束当前 SSO 会话，并通过后端通知让 App A 的对应会话失效。
-3. 刷新 App A，确认再次出现登录页。交换 A、B 的操作顺序也可以验证。其他章节保持各自的登录状态。
+```powershell
+$envFile = ./advanced/scripts/initialize-compose-env.ps1
+docker compose --env-file "$envFile" --profile basic --profile advanced up --build -d --wait
+```
 
-也可以在第 2 步后保留 App A 的旧页面，直接点击「单点登出」。页面提示「当前应用已退出」，不会再次向 Keycloak 发起登出。如果已在其他标签页重新登录 App A，旧页面的退出请求会被拒绝，新登录仍然有效。
+生成的 `chapter.env` 默认保存在系统临时目录的 `iam-ch03-advanced` 下，并预选两个 profile。因此同时启动也可简写为 `docker compose --env-file "$envFile" up --build -d --wait`。初始化脚本可重复执行；请保留与已有数据库配套的凭据文件。可通过 `SSO_SLO_RUNTIME_DIR` 指定保存位置。高级实验还使用本机端口 31933（域名代理）和 31934（数据库）。可在该环境文件中覆盖 `SSO_KC_PORT`、`SSO_APP_A_PORT`、`SSO_APP_B_PORT`、`SSO_DOMAINS_PORT` 和 `SSO_DB_PORT`。
 
-也可在 Keycloak 登录页注册用户，首次访问应用后用 `iam-admin` 在「应用账号」中管理该用户。
+**停止和验收**
 
-### 禁用后切换账号或恢复访问
-
-- **切换账号**　张三被禁用后，在 403 页点击「退出并切换账号」→「重新登录」，改用 `lisi` 或 `iam-admin`。也可以在 [App A 退出页](http://localhost:18301/logout) 或 [App B 退出页](http://localhost:18302/logout) 确认退出。同一浏览器中本章两个应用会一起退出。
-- **恢复张三**　在独立浏览器会话中用 `iam-admin` 打开 [App A 的应用账号](http://localhost:18301/admin/accounts) 或 [App B 的应用账号](http://localhost:18302/admin/accounts)，在 `zhangsan` 行点击「启用」。若两个应用都禁用了张三，需分别启用。回到张三的 403 页点击「重试访问首页」。
-
-## 单独开发
-
-用 JDK 21 和 Maven 打开本目录的 [pom.xml](pom.xml)。[应用源码](src/main/java/demo/keycloak/ch03/) 和 [页面、配置与 SQL](src/main/resources/) 都在本章内。运行 `mvn clean verify` 可生成 `target/chapter-03-sso-1.0.0.jar`。修改后再次执行 `docker compose up --build -d` 即可运行本章的新版本。
-
-## 持久层与回归
-
-AccountMapper 使用 MyBatis-Plus 按 subject 读取启用账号，AccountEntity 只在服务内部使用。自定义 SQL 位于 src/main/resources/mapper。执行 mvn clean test 和 mvn clean package，再启动本章并按上表验证。
-
-## 错误响应复测
-
-在本章运行 `mvn clean test`。`ErrorContractTest` 模拟上游返回 502，验证响应保留状态码并隐藏内部地址。`MapperTest` 加载本章的 Mapper XML，核对接口和语句映射。
-
-### 双标签与刷新验收
-
-启动本章后，在仓库根目录执行 `node scripts/browser.mjs 3`。登录后在同一浏览器打开第二页并分别刷新两页，检查页面未进入密码表单、受保护接口返回 200。脚本分别从 A、B 登录，核对两端用户名与 subject；再从对端登出，检查两个受保护接口均要求重新登录。
+- 各模式将启动命令中的 `up --build -d --wait` 换成 `down` 即可停止，数据库卷保留。已运行另一组服务时，`up` 会追加选中的实验。
+- 基础实验从仓库根目录执行 `node scripts/browser.mjs 3`，验证 A、B 两个方向的登录、身份映射和登出。
+- 高级实验在 `advanced/` 下按[浏览器验收步骤](advanced/docs/lab-guide.md#双标签与刷新回归)设置普通测试账号和两个应用地址，再执行 `pnpm test`。

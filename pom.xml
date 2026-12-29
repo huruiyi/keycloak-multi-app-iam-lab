@@ -10,7 +10,7 @@
     <modules>
         <module>chapters/01-local-login</module>
         <module>chapters/02-independent-login</module>
-        <module>chapters/03-sso</module>
+        <module>chapters/03-sso/basic/backend</module>
         <module>chapters/04-app-authorization</module>
         <module>chapters/05-multitenant</module>
         <module>chapters/06-permission-center</module>
