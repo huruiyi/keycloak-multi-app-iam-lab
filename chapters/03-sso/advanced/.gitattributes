@@ -1,1 +1,2 @@
 scripts/test-registration-*.sh text eol=lf
+backend/app-*/src/main/resources/static/js/*.js text eol=lf
