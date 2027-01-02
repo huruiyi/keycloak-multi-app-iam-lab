@@ -1,5 +1,9 @@
 // Generated from frontend/business.ts by pnpm run build
 'use strict';
+const stageNumber = Number(document.body.dataset.stage);
+const paged = stageNumber >= 10;
+let searchTimer;
+let requestId = 0;
 let current, resource, data, term = '', state = '', page = 0, navTerm = '', loading = false;
 const statuses = { OPEN: '待审核', APPROVED: '已通过', REJECTED: '已驳回' };
 const orgName = (id) => current.departments.find((d) => d.id === id)?.name;
@@ -117,7 +121,8 @@ async function load(tenant, code) {
                     btn('reload', '重新加载', 'reset');
             return;
         }
-        data = await api(docUrl());
+        ++requestId;
+        data = await api(docUrl() + pageQuery());
         if (data.revision !== current.revision) {
             throw Error('授权配置刚刚更新，请重新加载。');
         }
@@ -134,13 +139,20 @@ async function load(tenant, code) {
         $('#findDocs').oninput = (ev) => {
             term = ev.target.value;
             page = 0;
-            table();
+            if (paged) {
+                ++requestId;
+                clearTimeout(searchTimer);
+                searchTimer = window.setTimeout(() => void refreshPage(), 250);
+            }
+            else {
+                table();
+            }
         };
         if ($('#status')) {
             $('#status').onchange = (ev) => {
                 state = ev.target.value;
                 page = 0;
-                table();
+                void refreshPage();
             };
         }
         table();
@@ -175,7 +187,7 @@ function filterValue(row) {
 }
 function filterSelect() {
     const f = filterField();
-    if (!workflow() && !f) {
+    if (!workflow() && (paged || !f)) {
         return '';
     }
     const label = workflow() ? '审批状态' : (f?.label ?? '');
@@ -207,23 +219,58 @@ function cell(f, value) {
     return e(value);
 }
 const currency = (d) => (d.amount == null ? '••••' : number.format(d.amount));
+function pageQuery() {
+    return paged ? '&' + new URLSearchParams({ q: term, status: state, page: String(page) }) : '';
+}
+async function refreshPage() {
+    if (!paged) {
+        table();
+        return;
+    }
+    const request = ++requestId;
+    try {
+        const listing = await api(docUrl() + pageQuery());
+        if (request !== requestId) {
+            return;
+        }
+        if (listing.revision !== current.revision) {
+            await load();
+            return;
+        }
+        data = listing;
+        table();
+    }
+    catch (err) {
+        if (request === requestId) {
+            showFailure(err);
+        }
+    }
+}
 function table() {
     const { titleLabel, amountLabel, fields } = data.template;
     const query = term.trim().toLowerCase();
-    const rows = data.rows.filter((d) => (!state || filterValue(d) === state) &&
-        [
-            '#' + d.id,
-            d.title,
-            orgName(d.org),
-            d.author,
-            d.reviewer,
-            d.amount,
-            statuses[d.status],
-            ...Object.values(d.details).map((v) => String(v).replace(/(\d{2})T(\d{2}:)/, '$1 $2')),
-        ].some((v) => String(v ?? '')
-            .toLowerCase()
-            .includes(query)));
-    const pages = Math.max(1, Math.ceil(rows.length / 12));
+    const rows = paged
+        ? data.rows
+        : data.rows.filter((d) => (!state || filterValue(d) === state) &&
+            [
+                '#' + d.id,
+                d.title,
+                orgName(d.org),
+                d.author,
+                d.reviewer,
+                d.amount,
+                statuses[d.status],
+                ...Object.values(d.details).map((v) => String(v).replace(/(\d{2})T(\d{2}:)/, '$1 $2')),
+            ].some((v) => String(v ?? '')
+                .toLowerCase()
+                .includes(query)));
+    const total = paged ? data.total : rows.length;
+    const pages = Math.max(1, Math.ceil(total / 12));
+    if (paged && page >= pages) {
+        page = pages - 1;
+        void refreshPage();
+        return;
+    }
     page = Math.max(0, Math.min(pages - 1, page));
     const actions = rows.some((d) => d.actions.length);
     const header = [
@@ -242,7 +289,7 @@ function table() {
                 .map((h) => '<th>' + e(h) + '</th>')
                 .join('')}</tr></thead>
         <tbody>${rows
-                .slice(page * 12, page * 12 + 12)
+                .slice(paged ? 0 : page * 12, paged ? 12 : page * 12 + 12)
                 .map((d) => `<tr><td>${btn('detail|' + d.id, e(d.title), '', 'record-name')}
             ${workflow() ? `<small>#${d.id} · ${e(orgName(d.org))} / ${e(d.author)}</small>` : ''}</td>
         ${fields.map((f) => `<td>${cell(f, d.details[f.key])}</td>`).join('')}
@@ -251,7 +298,7 @@ function table() {
         ${actions ? `<td class="row-actions">${d.actions.map((a) => btn(a + '|' + d.id, actionNames[a], '', a === 'delete' ? 'text danger' : 'text')).join('') || '—'}</td>` : ''}</tr>`)
                 .join('')}
         </tbody></table></div>`) +
-            `<div class="pager">共 ${rows.length} 条<div class="grow"></div><button data-cmd="prev" ${!page ? 'disabled' : ''}>上一页</button>
+            `<div class="pager">共 ${total} 条<div class="grow"></div><button data-cmd="prev" ${!page ? 'disabled' : ''}>上一页</button>
         ${page + 1} / ${pages}<button data-cmd="next" ${page + 1 === pages ? 'disabled' : ''}>下一页</button></div>`;
 }
 function showDetails(doc) {
@@ -380,7 +427,7 @@ commands(document, async (cmd) => {
     }
     if (op === 'prev' || op === 'next') {
         page += op === 'next' ? 1 : -1;
-        return table();
+        return refreshPage();
     }
     if (op === 'explain') {
         return explain();
@@ -414,3 +461,30 @@ commands(document, async (cmd) => {
     modal(title, `<p>确定对 #${doc.id} ${e(doc.title)} 执行「${title}」吗？</p>`, () => submit('/' + doc.id + (op === 'delete' ? '' : '/' + op), undefined, op === 'delete' ? 'DELETE' : 'POST', doc), title);
 });
 load();
+if (stageNumber >= 17) {
+    let checking = false;
+    setInterval(async () => {
+        if (checking || loading || !current || document.hidden || sessionEnded) {
+            return;
+        }
+        checking = true;
+        try {
+            const next = await api('/api/me');
+            if (next.revision !== current.revision ||
+                next.tenant !== current.tenant ||
+                JSON.stringify(next.roles) !== JSON.stringify(current.roles)) {
+                if (dialog.open) {
+                    dialog.close();
+                }
+                await load();
+                toast('权限已更新 · V' + next.revision);
+            }
+        }
+        catch (err) {
+            showFailure(err);
+        }
+        finally {
+            checking = false;
+        }
+    }, 3000);
+}

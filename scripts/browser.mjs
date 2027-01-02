@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 
 const chapter = Number(process.argv[2]);
-assert.ok(Number.isInteger(chapter) && chapter >= 1 && chapter <= 8, '请指定 1 至 8 章');
+assert.ok(Number.isInteger(chapter) && chapter >= 1 && chapter <= 18, '请指定 1 至 18 章');
 const writes = process.argv.includes('--write-fixtures');
 async function checkTabs(page, origin, username, subject) {
   const tab = await page.context().newPage();
@@ -36,7 +36,35 @@ async function checkTabs(page, origin, username, subject) {
 }
 const browser = await chromium.launch();
 try {
-  if (chapter <= 2) {
+  if (chapter >= 9) {
+    const base = 31000 + chapter * 10;
+    const ctx = await browser.newContext();
+    ctx.setDefaultTimeout(35000);
+    const page = await ctx.newPage();
+    const center = 'http://localhost:' + (base + 3);
+    await page.goto(center);
+    await page.fill('#username', 'iam-admin');
+    await page.fill('#password', 'iam-admin');
+    await page.click('#kc-login');
+    await page.waitForURL((url) => url.origin === center);
+    await page.locator('a[href="/governance"]').click();
+    await page
+      .locator('#stage')
+      .filter({ hasText: 'CH' + String(chapter).padStart(2, '0') })
+      .waitFor();
+    const response = await ctx.request.get(center + '/governance/overview?tenant=1&app=erp');
+    assert.equal(response.status(), 200);
+    const data = await response.json();
+    assert.equal(data.stage, chapter);
+    assert.equal(data.manager, true);
+    for (const port of [base + 1, base + 2]) {
+      const origin = 'http://localhost:' + port;
+      await page.goto(origin);
+      await page.locator('#docs').waitFor();
+      await checkTabs(page, origin, 'iam-admin');
+    }
+    console.log('PASS CH' + chapter + ' 治理功能与单点登录');
+  } else if (chapter <= 2) {
     const ctx = await browser.newContext();
     ctx.setDefaultTimeout(35000);
     for (const port of chapter === 1 ? [18101] : [18201, 18202]) {

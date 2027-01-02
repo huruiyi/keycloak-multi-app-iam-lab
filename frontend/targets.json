@@ -1,4 +1,5 @@
 {
+  "governance.ts": ["chapters/08-enterprise-iam/src/main/resources/static/governance.js"],
   "roles.ts": [
     "chapters/04-app-authorization/src/main/resources/static/roles.js",
     "chapters/05-multitenant/src/main/resources/static/roles.js"

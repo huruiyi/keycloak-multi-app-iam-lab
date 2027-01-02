@@ -89,9 +89,45 @@ class Documents {
             boolean editAmount,
             List<String> actions) {}
 
-    private List<Row> list(Decision d, String code, BusinessLayout layout, boolean export) {
-        // 先限定当前租户和业务资源，然后逐行做查看、导出、字段和状态校验。
-        var docs = db.documents(d.tenant(), code);
+    @org.springframework.beans.factory.annotation.Value("${demo.stage:8}")
+    private int stage;
+
+    static DocumentMapper.Scope scope(Decision d, String permission) {
+        var orgs = new java.util.TreeSet<Integer>();
+        boolean all = false, own = false;
+        for (var rule : d.rules().getOrDefault(permission, List.of())) {
+            switch (rule.scope()) {
+                case "TENANT" -> all = true;
+                case "OWN" -> own = true;
+                case "TREE" -> orgs.addAll(d.subtree());
+                case "DEPT" -> orgs.add(d.org());
+                case "CUSTOM" -> {
+                    if (rule.customOrg() != null) orgs.add(rule.customOrg());
+                }
+            }
+        }
+        return new DocumentMapper.Scope(all, own, List.copyOf(orgs));
+    }
+
+    private DocumentMapper.Query query(
+            Decision d, String code, boolean export, int page, String q, String status) {
+        Management.check(
+                page >= 0 && page <= 1000000 && q.length() <= 120 && status.length() <= 20);
+        return new DocumentMapper.Query(
+                d.tenant(),
+                d.subject(),
+                code,
+                scope(d, code + ":read"),
+                export ? scope(d, code + ":export") : null,
+                q.strip(),
+                status,
+                page * 12);
+    }
+
+    private List<Row> list(
+            Decision d, String code, BusinessLayout layout, DocumentMapper.Query query) {
+        boolean export = query.download() != null;
+        var docs = stage >= 10 ? db.visible(query) : db.documents(d.tenant(), code);
         List<Row> result = new ArrayList<>();
         for (Doc doc : docs) {
             int amount = d.field(code, "read", doc.subject, doc.org);
@@ -128,7 +164,17 @@ class Documents {
         return result;
     }
 
-    Map<String, Object> records(Authentication auth, HttpSession session, String code, int tenant) {
+    @Transactional(
+            readOnly = true,
+            isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    Map<String, Object> records(
+            Authentication auth,
+            HttpSession session,
+            String code,
+            int tenant,
+            int page,
+            String q,
+            String status) {
         Decision d = authorize(auth, session, tenant, code, "read");
         var template = layout(code, "read");
         Map<String, Integer> operations = new LinkedHashMap<>();
@@ -142,9 +188,13 @@ class Documents {
         if (d.rules().containsKey(code + ":export")) {
             operations.put("export", 0);
         }
+        var query = query(d, code, false, page, q, status);
+        var rows = list(d, code, template, query);
         return Map.of(
                 "rows",
-                list(d, code, template, false),
+                rows,
+                "total",
+                stage >= 10 ? db.countVisible(query) : rows.size(),
                 "operations",
                 operations,
                 "revision",
@@ -154,11 +204,8 @@ class Documents {
     }
 
     List<Row> export(Authentication auth, HttpSession session, String code, int tenant) {
-        return list(
-                authorize(auth, session, tenant, code, "export"),
-                code,
-                layout(code, "export"),
-                true);
+        var d = authorize(auth, session, tenant, code, "export");
+        return list(d, code, layout(code, "export"), query(d, code, true, 0, "", ""));
     }
 
     private static boolean available(BusinessLayout layout, Doc doc, String action) {

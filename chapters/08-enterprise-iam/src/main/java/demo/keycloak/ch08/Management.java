@@ -17,6 +17,9 @@ class Management {
     private final AuthorizationCenter center;
     private final PolicyEditor editor;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private GovernanceGuard guard;
+
     Management(ManagementMapper db, AuthorizationCenter center, PolicyEditor editor) {
         this.db = db;
         this.center = center;
@@ -139,6 +142,7 @@ class Management {
                             default -> "新建角色";
                         };
                 check(c.op.startsWith("new") || c.id != null);
+                if (guard != null && c.op.equals("save")) guard.capture(c.id, current, actor);
                 result = editor.edit(c);
                 global = db.isGlobal(result.id);
             }
@@ -180,6 +184,7 @@ class Management {
             }
             default -> throw new BusinessException(BusinessException.Kind.INVALID, "未知操作");
         }
+        if (guard != null) guard.verify();
         db.incrementRevision();
         db.audit(current + 1, actor, global ? null : c.tenant, c.app, action, result.detail);
         return result;

@@ -20,6 +20,34 @@ version=version+1,updated_at=now() where tenant=#{tenant} and resource=#{code} a
         update document set status=#{status},reviewer=#{actor},version=version+1,updated_at=now() where tenant=#{tenant} and resource=#{code} and id=#{id} and version=#{version} and status=#{previous} and org=#{org} and subject=#{owner}
     </update>
 
+    <sql id="visibleRows">
+        from document where tenant=#{tenant} and resource=#{code}
+        and (#{access.unrestricted} or (#{access.own} and subject=#{subject})
+          <if test="!access.orgs.isEmpty()"> or org in
+            <foreach collection="access.orgs" item="org" open="(" separator="," close=")">#{org}</foreach>
+          </if>)
+        <if test="download != null">
+          and (#{download.unrestricted} or (#{download.own} and subject=#{subject})
+          <if test="!download.orgs.isEmpty()"> or org in
+            <foreach collection="download.orgs" item="org" open="(" separator="," close=")">#{org}</foreach>
+          </if>)
+        </if>
+        <if test="search != ''">
+          and strpos(lower(concat_ws(' ', '#'||id, title,author,reviewer,details::text)),lower(#{search})) > 0
+        </if>
+        <if test="status != ''">and status=#{status}</if>
+    </sql>
+
+    <select id="countVisible" resultType="long">
+        select count(*) <include refid="visibleRows"/>
+    </select>
+
+    <select id="visible" resultType="demo.keycloak.ch08.Documents$Doc">
+        select id,org,subject,author,title,amount,status,reviewer,version,details::text as details
+        <include refid="visibleRows"/> order by id desc
+        <if test="download == null">limit 12 offset #{offset}</if>
+    </select>
+
     <select id="documents" resultType="demo.keycloak.ch08.Documents$Doc">
         select id,org,subject,author,title,amount,status,reviewer,version,cast(details as text) as details from document
         where tenant=#{tenant} and resource=#{code} order by id desc

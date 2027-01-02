@@ -35,6 +35,13 @@ class AuthorizationCenter {
         return decide(token.getSubject(), token.getClaimAsString("azp"), tenantId);
     }
 
+    @org.springframework.beans.factory.annotation.Value("${demo.stage:8}")
+    private int stage;
+
+    Decision fresh(String subject, String app, int tenant) {
+        return load(db.member(subject, tenant).orElseThrow(Management::invalid), subject, app);
+    }
+
     Decision decide(String subject, String app, Integer selected) {
         var member =
                 db.member(subject, selected == null ? 0 : selected)
@@ -42,6 +49,8 @@ class AuthorizationCenter {
                                 () ->
                                         new BusinessException(
                                                 BusinessException.Kind.DENIED, "当前用户不属于该租户"));
+        // Expiry is checked by PostgreSQL even before the reaper runs.
+        if (stage >= 12) return load(member, subject, app);
         // 数据库中的版本随授权事务一起提交。Redis 不可用时仍从当前数据库计算。
         String key = "iam08:" + member.revision + ":" + app + ":" + member.tenant + ":" + subject;
         try {

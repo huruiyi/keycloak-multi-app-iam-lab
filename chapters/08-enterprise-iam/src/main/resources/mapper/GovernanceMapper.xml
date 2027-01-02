@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="demo.keycloak.ch08.GovernanceMapper">
+    <select id="member" resultType="boolean">
+        select exists(select 1 from sys_member where tenant=#{tenant} and subject=#{subject})
+    </select>
+
+    <select id="lead" resultType="boolean">
+        select exists(select 1 from sys_member where tenant=#{tenant} and subject=#{subject} and post='业务主管')
+    </select>
+
+    <select id="inventory" resultType="demo.keycloak.ch08.GovernanceMapper$Binding">
+        select m.subject,u.username,u.name,p.id as role,p.name as label,
+         case when d.role_id is not null then '直接' when b.role_id is not null then '岗位' else '限时' end as source
+         from assigned_role m join sys_user u using(subject) join sys_policy p on p.id=m.role_id and p.tenant=m.tenant
+         join sys_member a on a.tenant=m.tenant and a.subject=m.subject
+         left join sys_user_role d on (d.subject,d.tenant,d.role_id)=(m.subject,m.tenant,m.role_id)
+         left join sys_post_role b on (b.post,b.tenant,b.role_id)=(a.post,m.tenant,m.role_id)
+         where m.tenant=#{tenant} and p.app=#{app} order by u.username,p.id
+    </select>
+
+    <select id="conflicts" resultType="String">
+        select u.username||' · '||c.first_role||' × '||c.second_role from role_conflict c join sys_user u using(subject) order by 1
+    </select>
+
+    <select id="matrix" resultType="String">
+        select p.name||' × '||q.name from incompatible_role c join sys_policy p on p.id=c.first_id
+         join sys_policy q on q.id=c.second_id where p.tenant=#{tenant} and p.app=#{app}
+    </select>
+
+    <delete id="revokeRole">
+        delete from sys_user_role where subject=#{subject} and tenant=#{tenant} and role_id=#{role}
+    </delete>
+
+    <insert id="openCase">
+        insert into access_case(tenant,subject,role_id,actor,kind,reason,seconds,state,expires)
+         values(#{tenant},#{subject},#{role},#{actor},#{kind},#{reason},#{seconds},
+         case when #{kind}='REQUEST' then 'FIRST' else 'ACTIVE' end,
+         case when #{kind}!='REQUEST' then statement_timestamp()+#{seconds}*interval '1 second' end)
+    </insert>
+
+    <select id="tickets" resultType="java.util.LinkedHashMap">
+        select c.id,u.username,p.name,c.kind,c.reason,c.state,c.seconds,c.expires,a.username as issuer,
+         f.username as initial,z.username as signer
+         from access_case c join sys_user u on u.subject=c.subject join sys_policy p on p.id=c.role_id
+         join sys_user a on a.subject=c.actor left join sys_user f on f.subject=c.first_actor left join sys_user z on z.subject=c.final_actor
+         where c.tenant=#{tenant} and p.app=#{app}
+         and (#{viewer}='' or c.subject=#{viewer} or c.actor=#{viewer} or (c.state='FIRST' and exists
+         (select 1 from sys_member m where m.tenant=c.tenant and m.subject=#{viewer} and m.post='业务主管')))
+         order by c.id desc
+    </select>
+
+    <select id="ticket" resultType="demo.keycloak.ch08.GovernanceMapper$Ticket">
+        select c.id,c.subject,c.role_id,c.actor,c.state,c.first_actor from access_case c join sys_policy p on p.id=c.role_id
+         where c.tenant=#{tenant} and p.app=#{app} and c.id=#{id} for update of c
+    </select>
+
+    <update id="decide">
+        update access_case set state=#{state},
+         first_actor=case when state='FIRST' then #{actor} else first_actor end,
+         final_actor=case when state='FINAL' then #{actor} else final_actor end,
+         expires=case when #{state}='ACTIVE' then statement_timestamp()+seconds*interval '1 second' else expires end where id=#{id}
+    </update>
+
+    <select id="due" resultType="boolean">
+        select exists(select 1 from access_case where state='ACTIVE' and expires&lt;=statement_timestamp())
+         or exists(select 1 from review_plan where due&lt;=statement_timestamp())
+    </select>
+
+    <update id="expire">
+        update access_case set state='EXPIRED' where state='ACTIVE' and expires&lt;=statement_timestamp()
+    </update>
+
+    <update id="invalidate">
+        update access_case c set state='REVOKED' where c.kind='PROXY' and c.state='ACTIVE' and not exists
+         (select 1 from sys_user_role d where d.subject=c.actor and d.tenant=c.tenant and d.role_id=c.role_id)
+    </update>
+
+    <select id="plans" resultType="demo.keycloak.ch08.GovernanceMapper$Plan">
+        select tenant,app,days from review_plan where due&lt;=statement_timestamp() for update
+    </select>
+
+    <insert id="schedule">
+        insert into review_plan values(#{tenant},#{app},#{days},statement_timestamp()+#{days}*interval '1 day')
+         on conflict(tenant,app) do update set due=excluded.due,days=excluded.days
+    </insert>
+
+    <insert id="campaign">
+        insert into review_item(subject,tenant,role_id)
+         select d.subject,d.tenant,d.role_id from sys_user_role d join sys_policy p on p.id=d.role_id
+         where d.tenant=#{tenant} and p.app=#{app} on conflict do nothing
+    </insert>
+
+    <update id="obsolete">
+        update review_item r set closed=now(),result='REMOVED' where closed is null and not exists
+         (select 1 from sys_user_role u where (u.subject,u.tenant,u.role_id)=(r.subject,r.tenant,r.role_id))
+    </update>
+
+    <select id="reviews" resultType="java.util.LinkedHashMap">
+        select r.id,u.username,p.name,r.opened,r.result,r.reason,r.closed,v.username as reviewer
+         from review_item r join sys_policy p on p.id=r.role_id join sys_user u on u.subject=r.subject
+         left join sys_user v on v.subject=r.reviewer where r.tenant=#{tenant} and p.app=#{app} order by r.id desc
+    </select>
+
+    <select id="review" resultType="demo.keycloak.ch08.GovernanceMapper$Ticket">
+        select r.id,r.subject,r.role_id,r.subject as actor,'PENDING' as state,null::text as first_actor
+         from review_item r join sys_policy p on p.id=r.role_id where r.tenant=#{tenant} and p.app=#{app}
+         and r.id=#{id} and r.closed is null for update of r
+    </select>
+
+    <update id="closeReview">
+        update review_item set result=#{result},reviewer=#{actor},reason=#{reason},closed=now() where id=#{id} and closed is null
+    </update>
+
+    <insert id="register">
+        insert into connected_app(tenant,role_id,name,code) values(#{tenant},#{role},#{name},#{code})
+    </insert>
+
+    <update id="toggle">
+        update connected_app a set enabled=not enabled from sys_policy p
+         where a.id=#{id} and a.tenant=#{tenant} and p.id=a.role_id and p.app=#{app}
+    </update>
+
+    <select id="applications" resultType="java.util.LinkedHashMap">
+        select a.id,a.code,a.name,a.enabled,p.name as required from connected_app a join sys_policy p on p.id=a.role_id
+         where a.tenant=#{tenant} and p.app=#{app} and (#{viewer}='' or (a.enabled and exists(select 1 from assigned_role b
+         where b.tenant=a.tenant and b.role_id=a.role_id and b.subject=#{viewer}))) order by a.id
+    </select>
+
+    <select id="launch" resultType="String">
+        select a.name from connected_app a join assigned_role r on a.tenant=r.tenant and a.role_id=r.role_id
+         where a.tenant=#{tenant} and a.enabled and a.id=#{id} and r.subject=#{viewer}
+    </select>
+
+    <insert id="snapshot">
+        insert into policy_history(policy,revision,actor,name,amount,grants,packages)
+         select p.id,#{revision},#{actor},p.name,p.amount,
+         coalesce((select jsonb_agg(jsonb_build_object('menu',menu,'action',action,'scope',scope,'customOrg',custom_org)
+         order by menu,action) from sys_grant where policy=p.id),'[]'),
+         coalesce((select jsonb_agg(package_id order by package_id) from sys_role_package where role_id=p.id),'[]')
+         from sys_policy p where p.id=#{policy}
+    </insert>
+
+    <select id="history" resultType="java.util.LinkedHashMap">
+        select h.id,h.policy,h.revision,h.name,h.amount,h.actor,h.created_at as saved,jsonb_array_length(h.grants) as rules
+         from policy_history h join sys_policy p on p.id=h.policy where (p.tenant=#{tenant} or p.tenant is null) and p.app=#{app} order by h.id desc
+    </select>
+
+    <select id="version" resultType="demo.keycloak.ch08.GovernanceMapper$Snapshot">
+        select h.id,h.policy,h.name,h.amount,h.grants::text,h.packages::text from policy_history h join sys_policy p on p.id=h.policy
+         where (p.tenant=#{tenant} or p.tenant is null) and p.app=#{app} and h.id=#{id}
+    </select>
+
+    <delete id="erase">
+        delete from sys_grant where policy=#{role}
+    </delete>
+
+    <select id="dashboard" resultType="java.util.LinkedHashMap">
+        select app,
+         (select count(distinct a.subject) from assigned_role a join sys_policy p on p.id=a.role_id where a.tenant=#{tenant} and p.app=x.app) as members,
+         (select count(*) from access_case c join sys_policy p on p.id=c.role_id where c.tenant=#{tenant} and p.app=x.app and c.state in ('FIRST','FINAL')) as pending,
+         (select count(*) from access_case c join sys_policy p on p.id=c.role_id where c.tenant=#{tenant} and p.app=x.app and c.state='ACTIVE' and c.expires>statement_timestamp()) as active,
+         (select count(*) from review_item r join sys_policy p on p.id=r.role_id where r.tenant=#{tenant} and p.app=x.app and r.closed is null) as reviews,
+         (select count(*) from connected_app a join sys_policy p on p.id=a.role_id where a.tenant=#{tenant} and p.app=x.app and a.enabled) as enabled
+         from (values('erp'),('oa')) as x(app)
+    </select>
+
+</mapper>

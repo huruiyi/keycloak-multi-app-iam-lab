@@ -1,0 +1,144 @@
+{
+  "realm": "demo",
+  "displayName": "企业应用 · 统一登录",
+  "loginTheme": "enterprise",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["zh-CN"],
+  "defaultLocale": "zh-CN",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": false,
+  "accessTokenLifespan": 300,
+  "clients": [
+    {
+      "clientId": "erp",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "erp-oidc-dev",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:31121/login/oauth2/code/keycloak"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:31121/signed-out/all",
+        "backchannel.logout.url": "http://erp:8080/logout/connect/back-channel/keycloak",
+        "backchannel.logout.session.required": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "center-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "center",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "oa",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "oa-oidc-dev",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:31122/login/oauth2/code/keycloak"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:31122/signed-out/all",
+        "backchannel.logout.url": "http://oa:8080/logout/connect/back-channel/keycloak",
+        "backchannel.logout.session.required": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "center-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "center",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "center",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "center-oidc-dev",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:31123/login/oauth2/code/keycloak"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:31123/signed-out/all",
+        "backchannel.logout.url": "http://center:8080/logout/connect/back-channel/keycloak",
+        "backchannel.logout.session.required": "true"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000101",
+      "username": "zhangsan",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "演示",
+      "lastName": "张三",
+      "email": "zhangsan@example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "zhangsan",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000102",
+      "username": "lisi",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "演示",
+      "lastName": "李四",
+      "email": "lisi@example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "lisi",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000103",
+      "username": "iam-admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "演示",
+      "lastName": "身份管理员",
+      "email": "iam-admin@example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "iam-admin",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

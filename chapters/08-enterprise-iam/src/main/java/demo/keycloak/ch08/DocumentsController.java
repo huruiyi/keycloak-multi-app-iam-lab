@@ -45,8 +45,11 @@ class DocumentsController {
             Authentication auth,
             HttpSession session,
             @PathVariable String code,
-            @RequestParam int tenant) {
-        return service.records(auth, session, code, tenant);
+            @RequestParam int tenant,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "") String status) {
+        return service.records(auth, session, code, tenant, page, q, status);
     }
 
     @GetMapping("/documents/{code}/export")

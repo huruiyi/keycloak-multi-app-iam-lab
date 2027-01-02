@@ -29,9 +29,13 @@ class PageController {
         this.settings = settings;
     }
 
+    @org.springframework.beans.factory.annotation.Value("${demo.stage:8}")
+    private int stage;
+
     @GetMapping("/")
     String home(Authentication auth, Model model) {
         var principal = (OidcUser) auth.getPrincipal();
+        model.addAttribute("stage", stage);
         model.addAttribute("user", principal.getPreferredUsername());
         model.addAttribute("title", settings.title());
         model.addAttribute("app", settings.appCode());

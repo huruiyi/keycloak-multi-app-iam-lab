@@ -39,5 +39,55 @@
     "number": 8,
     "dir": "08-enterprise-iam",
     "title": "企业级权限管理"
+  },
+  {
+    "number": 9,
+    "dir": "09-impact",
+    "title": "权限变更影响分析与模拟授权"
+  },
+  {
+    "number": 10,
+    "dir": "10-data-scope",
+    "title": "数据权限 SQL 过滤与分页"
+  },
+  {
+    "number": 11,
+    "dir": "11-separation",
+    "title": "权限冲突检测与职责分离"
+  },
+  {
+    "number": 12,
+    "dir": "12-time-grants",
+    "title": "临时权限、代理授权与自动回收"
+  },
+  {
+    "number": 13,
+    "dir": "13-requests",
+    "title": "权限申请与多级审批"
+  },
+  {
+    "number": 14,
+    "dir": "14-reviews",
+    "title": "权限盘点与定期评审"
+  },
+  {
+    "number": 15,
+    "dir": "15-registration",
+    "title": "应用注册与统一接入管理"
+  },
+  {
+    "number": 16,
+    "dir": "16-versions",
+    "title": "权限策略版本管理与回滚"
+  },
+  {
+    "number": 17,
+    "dir": "17-live",
+    "title": "权限变更实时通知与在线生效"
+  },
+  {
+    "number": 18,
+    "dir": "18-governance",
+    "title": "企业统一权限管理综合平台"
   }
 ]

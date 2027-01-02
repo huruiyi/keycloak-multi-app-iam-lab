@@ -2,37 +2,75 @@
 
 [章节清单](chapters/index.json)
 
-`keycloak-multi-app-iam-lab` 通过八个独立项目演示企业身份与访问管理（IAM）。从单应用登录开始，逐步实现单点登录与登出、多租户隔离和统一授权，最后在 ERP 和 OA 中实践菜单、按钮、接口、字段和数据范围控制。
+`keycloak-multi-app-iam-lab` 通过十八个可独立运行的章节演示企业身份与访问管理（IAM）。从单应用登录开始，逐步实现单点登录与登出、多租户隔离和统一授权，最后在 ERP 和 OA 中实践菜单、按钮、接口、字段和数据范围控制。
 
 ```powershell
 git clone https://github.com/huruiyi/keycloak-multi-app-iam-lab.git
 cd keycloak-multi-app-iam-lab
 ```
 
-每章都是独立的 Spring Boot **4.2.0** 项目，使用 Java 21、MyBatis-Plus **3.5.19**、PostgreSQL **18** 和 Docker Compose。第 03 至 08 章使用 Keycloak **26.8.2**。各章拥有独立的项目名、端口、网络、数据卷和浏览器会话。
+前八章提供独立源码项目，CH09～CH18 复用 CH08 工程并逐步开放实验功能。采用 Spring Boot **4.2.0** 项目，使用 Java 21、MyBatis-Plus **3.5.19**、PostgreSQL **18** 和 Docker Compose。第 03 至 18 章使用 Keycloak **26.8.2**。各章拥有独立的项目名、端口、网络、数据卷和浏览器会话。
 
 **本地学习账号的初始密码与用户名相同。** 例如，李四的用户名和密码都填 `lisi`，第 03 章的应用账号管理员都填 `iam-admin`，Keycloak 控制台都填 `admin`。
 
-## 同时启动和测试八章
+## CH09～CH18 权限管理增强
+
+先读[第 08 章](chapters/08-enterprise-iam/README.md)熟悉 ERP、OA 和权限中心。新章节使用相同的源码、独立的 Compose、回调、身份库和业务库，单独启动即可，不要求上一章在线。按章设置 DEMO_STAGE，治理服务仅在权限中心的 governance profile 开放。
+
+| 章 | 章节说明与编排 | 应用和身份入口 |
+|:--|:--|:--|
+| 09 | [权限变更影响分析与模拟授权](chapters/09-impact/README.md) · [Compose](chapters/09-impact/compose.yml) | [权限中心](http://localhost:31093/) · [ERP](http://localhost:31091/) · [OA](http://localhost:31092/) · [Keycloak](http://localhost:31090/ch09/admin/) |
+| 10 | [数据权限 SQL 过滤与分页](chapters/10-data-scope/README.md) · [Compose](chapters/10-data-scope/compose.yml) | [权限中心](http://localhost:31103/) · [ERP](http://localhost:31101/) · [OA](http://localhost:31102/) · [Keycloak](http://localhost:31100/ch10/admin/) |
+| 11 | [权限冲突检测与职责分离](chapters/11-separation/README.md) · [Compose](chapters/11-separation/compose.yml) | [权限中心](http://localhost:31113/) · [ERP](http://localhost:31111/) · [OA](http://localhost:31112/) · [Keycloak](http://localhost:31110/ch11/admin/) |
+| 12 | [临时权限、代理授权与自动回收](chapters/12-time-grants/README.md) · [Compose](chapters/12-time-grants/compose.yml) | [权限中心](http://localhost:31123/) · [ERP](http://localhost:31121/) · [OA](http://localhost:31122/) · [Keycloak](http://localhost:31120/ch12/admin/) |
+| 13 | [权限申请与多级审批](chapters/13-requests/README.md) · [Compose](chapters/13-requests/compose.yml) | [权限中心](http://localhost:31133/) · [ERP](http://localhost:31131/) · [OA](http://localhost:31132/) · [Keycloak](http://localhost:31130/ch13/admin/) |
+| 14 | [权限盘点与定期评审](chapters/14-reviews/README.md) · [Compose](chapters/14-reviews/compose.yml) | [权限中心](http://localhost:31143/) · [ERP](http://localhost:31141/) · [OA](http://localhost:31142/) · [Keycloak](http://localhost:31140/ch14/admin/) |
+| 15 | [应用注册与统一接入管理](chapters/15-registration/README.md) · [Compose](chapters/15-registration/compose.yml) | [权限中心](http://localhost:31153/) · [ERP](http://localhost:31151/) · [OA](http://localhost:31152/) · [Keycloak](http://localhost:31150/ch15/admin/) |
+| 16 | [权限策略版本管理与回滚](chapters/16-versions/README.md) · [Compose](chapters/16-versions/compose.yml) | [权限中心](http://localhost:31163/) · [ERP](http://localhost:31161/) · [OA](http://localhost:31162/) · [Keycloak](http://localhost:31160/ch16/admin/) |
+| 17 | [权限变更实时通知与在线生效](chapters/17-live/README.md) · [Compose](chapters/17-live/compose.yml) | [权限中心](http://localhost:31173/) · [ERP](http://localhost:31171/) · [OA](http://localhost:31172/) · [Keycloak](http://localhost:31170/ch17/admin/) |
+| 18 | [企业统一权限管理综合平台](chapters/18-governance/README.md) · [Compose](chapters/18-governance/compose.yml) | [权限中心](http://localhost:31183/) · [ERP](http://localhost:31181/) · [OA](http://localhost:31182/) · [Keycloak](http://localhost:31180/ch18/admin/) |
+
+例如执行 `./scripts/chapters.ps1 up -Chapters 9`，使用 iam-admin 登录权限中心，打开顶部“权限治理”。另开独立浏览器上下文登录 lisi 和 zhangsan。完成后运行 `./scripts/chapters.ps1 down -Chapters 9`。默认保留实验数据。
+
+### 按章在线验收
+
+使用 PowerShell 7.3+、JDK 21、Maven、Docker、Node.js、pnpm 和 Playwright Chromium。先运行 `pnpm install --frozen-lockfile` 和 `pnpm exec playwright install chromium`。目标章端口应空闲。独立验收网段默认为 10.246.(200 + 章号).0/24，若冲突可使用 `-SubnetBase 180` 调整第三段基数。每章使用独立 Compose 项目与临时数据卷，检查所有登录跳转、会话 Cookie 和浏览器场景。脚本退出时清理本轮专用环境，报告保存在仓库同级的 `report/iamqa-*`。
+
+```powershell
+./scripts/verify-governance.ps1 -DockerBuild -Chapters (1..18)  # 全部编号章节
+./scripts/verify-governance.ps1 -DockerBuild -Chapters 3,8,18  # 只复验指定章节
+./scripts/verify-governance.ps1 -Chapters 8  # 使用本地 Maven 构建的 JAR
+./scripts/verify-governance.ps1 -Chapters 9
+./scripts/verify-governance.ps1 -Chapters 10,11,12
+./scripts/verify-governance.ps1
+```
+
+`-DockerBuild` 使用仓库中的 Dockerfile。CH01～07 按各章编排构建，CH08～18 在本轮共用一次镜像构建，直接运行镜像内的程序。CH03 默认跑基础版，包含账号禁用和恢复，另见[进阶版的双应用会话与注册验收](chapters/03-sso/advanced/README.md)。省略 `-DockerBuild` 时使用本地 Maven 打包并只读挂载 JAR，支持 CH08～18。
+
+[验收脚本](scripts/verify-governance.ps1)默认按 09 到 18 顺序执行，遇错即停。CH18 将模拟、SQL 分页、职责分离、临时授权、两级申请、盘点、应用准入、回滚、在线刷新和审计串联。只在全新的测试环境执行[会写入实验数据的用例](scripts/governance-test.mjs)。前端源码见[治理工作台](frontend/governance.ts)，服务实现见[治理服务](chapters/08-enterprise-iam/src/main/java/demo/keycloak/ch08/GovernanceService.java)。
+
+修改 CH08 编排或 Realm 后，运行 `node scripts/governance-chapters.mjs --write` 重新生成新章节配置，提交前运行不带参数的命令核对一致性。CH08 保留原来的数据库迁移和授权缓存。CH12 起为保证精确到期，每次决策直接读取数据库。
+
+## 分章启动和测试
 
 在仓库根目录用 PowerShell 5.1 或更高版本运行 [scripts/chapters.ps1](scripts/chapters.ps1)。
 
 ```powershell
-.\scripts\chapters.ps1 up
+.\scripts\chapters.ps1 up -Chapters 8
 ```
 
 只运行部分章节时，可在 up、test 或 down 后附加 `-Chapters 1,3`。章节目录以 [清单](chapters/index.json) 为准，脚本会先核对目录是否齐全。各章使用独立的 `10.237.N.0/24` 网络，N 为章节数字。例如第 03 章可在启动前设置环境变量 `IAM_CH03_SUBNET` 覆盖默认值。
 
-脚本先检查宿主机端口、Compose 项目名、网络、数据卷、应用 Cookie 名和 Keycloak 路径是否重复，再并行构建并启动八章。每个应用的登录入口和会话 Cookie 验证成功后会输出一行 `OK`，共 18 行。第 03 至 08 章还会校验登录跳转是否到达本章的 Keycloak Realm。
+脚本先检查宿主机端口、Compose 项目名、网络、数据卷、应用 Cookie 名和 Keycloak 路径是否重复，再并行构建并启动所选章节。全部十八章同时启动会占用较多资源，建议按需选择。每个应用的登录入口和会话 Cookie 验证成功后会输出一行 `OK`，全部十八章共 48 行。第 03 至 18 章还会校验登录跳转是否到达本章的 Keycloak Realm。
 
 | 常用操作 | 在仓库根目录执行 |
 |:--|:--|
 | 再次检查所有登录入口 | `.\scripts\chapters.ps1 test` |
 | 查看各章运行状态 | `docker compose ls` |
 | 停止第 03 章基础实验 | `docker compose -f chapters/03-sso/compose.yml --profile basic down` |
-| 停止全部八章并保留数据 | `.\scripts\chapters.ps1 down` |
+| 停止全部十八章并保留数据 | `.\scripts\chapters.ps1 down` |
 
-宿主机共使用 24 个端口。第 01 章使用 `18101`，第 02 章使用 `18201`、`18202`，第 03 至 08 章分别使用 `18300–18302`、`18400–18402`、`18500–18502`、`18600–18603`、`18700–18703`、`18800–18803`。各章的 PostgreSQL 只在本章 Docker 网络内监听 `5432`。应用通过独立的宿主机端口映射到各自容器的 `8080`。
+默认编排共使用 64 个宿主机端口。CH09～CH18 端口基数为 31000 加章节号乘 10，依次分配给 Keycloak、ERP、OA 和权限中心。第 01 章使用 `18101`，第 02 章使用 `18201`、`18202`，第 03 至 08 章分别使用 `18300–18302`、`18400–18402`、`18500–18502`、`18600–18603`、`18700–18703`、`18800–18803`。各章的 PostgreSQL 只在本章 Docker 网络内监听 `5432`。应用通过独立的宿主机端口映射到各自容器的 `8080`。
 
 ## 在第 03 章演示单点登出（SLO）
 
@@ -66,7 +104,7 @@ docker compose ps
 
 Docker 会在章内构建应用并启动依赖。容器进入 `running` 后，Spring Boot 还需要几秒钟启动。可用 `docker compose logs -f app-a app-b` 查看两个应用的 `Started DemoApplication` 日志，再打开 [App A](http://localhost:18301/) 和 [App B](http://localhost:18302/)。请使用 `localhost`，与 Keycloak 回调地址一致。修改本章源码后，再次执行 `docker compose up --build -d`。查看日志用 `docker compose logs -f`，停止用 `docker compose down`。
 
-使用本机 JDK 21 和 Maven 时，在 Maven 项目目录（第 03 章基础实验为 `basic/backend/`）执行 `mvn clean verify`，可执行 JAR 生成在本章的 `target/`。根目录 [pom.xml](pom.xml) 仅用于聚合构建，在根目录执行 `mvn clean verify` 可一次构建八章。从根目录也可用 `docker compose -f chapters/03-sso/compose.yml --profile basic up --build -d` 指定单章。
+使用本机 JDK 21 和 Maven 时，在 Maven 项目目录（第 03 章基础实验为 `basic/backend/`）执行 `mvn clean verify`，可执行 JAR 生成在本章的 `target/`。根目录 [pom.xml](pom.xml) 仅用于聚合构建，在根目录执行 `mvn clean verify` 可一次构建前八章及新章节共用的工程。从根目录也可用 `docker compose -f chapters/03-sso/compose.yml --profile basic up --build -d` 指定单章。
 
 `down` 保留数据。Keycloak Realm 文件和本地演示账号仅在首次初始化时写入。旧数据卷会沿用之前设置的密码和客户端配置。要恢复某章的初始数据，在该章执行 `docker compose down -v` 后重新启动。该操作会清空此章数据库以及 Keycloak 中的本章用户和配置。
 
@@ -98,7 +136,7 @@ Docker 会在章内构建应用并启动依赖。容器进入 `running` 后，Sp
 7. **企业身份隔离。** 北辰和海岳的 Realm 都使用 `staff / staff`。同名账号的身份各自独立，配置了不同密码策略。北辰还可经「北辰企业身份提供商」用 `corporate / corporate` 登录，独立的 `acme-idp` Realm 模拟企业 IdP。合作伙伴门户展示共享 Realm 中的 Keycloak Organizations，张三和李四分别属于北辰、海岳，`/api/me` 可查看组织声明。共享 Realm 下的业务租户权限见第 05 章。
 8. **企业级权限管理。** 用 `iam-admin / iam-admin` 进入 [统一权限中心](http://localhost:18803/)，管理 ERP 与 OA 的 36 个模块、157 个目录、1000 个菜单和 8000 项操作权限。另开隐私窗口用 `lisi / lisi` 登录 [ERP](http://localhost:18801/)，对照直接授权、权限包和岗位角色对按钮、接口、金额字段和数据范围的影响。详见[第 08 章操作说明](chapters/08-enterprise-iam/README.md)。
 
-各章 Keycloak 管理员均为 `admin / admin`。第 03 至 06 章和第 08 章的演示用户凭据相同，各章可以分别修改。Flyway SQL 定义演示角色、菜单和数据范围，管理页面支持授予与撤销角色。业务变更表单启用 CSRF 保护，业务 API 使用当前应用的浏览器会话。`GET /api/me` 返回登录用户和授权上下文，第 01、02、04 至 06 章的 `GET /api/records` 返回当前会话可见的单据。第 08 章按菜单访问 `GET /api/documents/{code}?tenant=1`。应用用数据库中的当前成员关系与业务授权校验每次请求。
+各章 Keycloak 管理员均为 `admin / admin`。第 03 至 06 章和第 08 至 18 章的演示用户凭据相同，各章可以分别修改。Flyway SQL 定义演示角色、菜单和数据范围，管理页面支持授予与撤销角色。业务变更表单启用 CSRF 保护，业务 API 使用当前应用的浏览器会话。`GET /api/me` 返回登录用户和授权上下文，第 01、02、04 至 06 章的 `GET /api/records` 返回当前会话可见的单据。第 08 章按菜单访问 `GET /api/documents/{code}?tenant=1`。应用用数据库中的当前成员关系与业务授权校验每次请求。
 
 ## 原始架构设计
 
@@ -1420,7 +1458,7 @@ Token 主要用于传递可信的身份和授权信息。大量动态业务信�
 
 每章独立执行 mvn clean test 和 mvn clean package。MapperTest 逐个解析 XML 并检查方法绑定。CH05 的目录查询使用单独的只读连接。CH06 由 LifecycleService 负责事务。CH08 业务库和权限库分别沿用原 Flyway 历史。
 
-在仓库根目录执行 pnpm install --frozen-lockfile 和 pnpm exec playwright install chromium。启动目标章节后运行 pnpm test 8，数字可换为 1 至 8。检查基于未调整过权限的教学账户和初始样例数据，登录会建立会话，首次登录可能按原逻辑映射本地账户。
+在仓库根目录执行 pnpm install --frozen-lockfile 和 pnpm exec playwright install chromium。启动目标章节后运行 pnpm test 8，数字可换为 1 至 18。第 09～18 章的该命令仅验证治理入口和跨应用会话，完整业务验收使用前述隔离脚本。检查基于未调整过权限的教学账户和初始样例数据，登录会建立会话，首次登录可能按原逻辑映射本地账户。
 
 仅在隔离的样例库中追加 --write-fixtures。CH01、02 新增并审核示例单据。CH08 验证错误导入整批回滚、新建、审批和配置版本冲突，会推进配置版本并写审计。请勿对需要保留原状态的库执行写入测试。
 
@@ -1442,7 +1480,7 @@ pnpm run test:session
 
 ## 工程验收入口
 
-八章独立运行。业务错误通过 RequestErrors 或 CH08 的 Errors 映射为 HTTP 响应，保留各章页面和 JSON 契约。在仓库根目录运行 `pwsh -File scripts/check-project.ps1`。使用 PowerShell 7，先按项目说明安装前端依赖。脚本按目录执行静态检查、离线测试和适用的构建，任一命令失败即停止。不会自动启动或停止实验服务。
+十八章独立运行。业务错误通过 RequestErrors 或 CH08 的 Errors 映射为 HTTP 响应，保留各章页面和 JSON 契约。在仓库根目录运行 `pwsh -File scripts/check-project.ps1`。使用 PowerShell 7，先按项目说明安装前端依赖。脚本按目录执行静态检查、离线测试和适用的构建，任一命令失败即停止。不会自动启动或停止实验服务。
 
 ### 权限中心与错误响应回归
 

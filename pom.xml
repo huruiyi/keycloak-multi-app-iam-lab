@@ -6,7 +6,7 @@
     <version>1.0.0</version>
     <packaging>pom</packaging>
     <name>Spring Boot + Keycloak 企业身份与权限实战</name>
-    <description>八个独立项目演示单点登录与登出、多租户隔离以及 ERP 和 OA 的统一权限管理。</description>
+    <description>八个源码项目覆盖十八章，演示单点登录与登出、多租户隔离以及 ERP 和 OA 的统一权限管理。</description>
     <modules>
         <module>chapters/01-local-login</module>
         <module>chapters/02-independent-login</module>

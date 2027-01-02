@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="csrf" th:content="${_csrf.token}">
+<title>权限治理 · 企业工作台</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/governance.css">
+</head>
+<body>
+<header><a href="/"><img src="/mark.svg" alt="" width="30"> 统一权限中心</a><span id="identity"></span></header>
+<main>
+<section class="title"><div><small id="stage">IAM</small><h1>权限治理工作台</h1></div>
+<div class="tools"><select id="tenant" aria-label="企业"><option value="1">北辰科技</option><option value="2">海岳集团</option><option value="3">远山商贸</option></select>
+<select id="app" aria-label="应用"><option value="erp">ERP 业务平台</option><option value="oa">OA 协同办公</option></select>
+<button id="refresh">刷新</button></div></section>
+<nav id="tabs" aria-label="治理功能"></nav>
+<p id="notice" role="status">正在读取当前授权…</p>
+<section id="content"></section>
+</main>
+<script src="/governance.js"></script>
+</body>
+</html>

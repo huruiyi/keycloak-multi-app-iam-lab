@@ -81,12 +81,13 @@ logoutForm.addEventListener('submit', (event) => {
     }
 });
 window.addEventListener('pageshow', () => logoutForm.removeAttribute('aria-busy'));
+const originBase = Number(document.body.dataset.stage) >= 9 ? Math.floor(Number(location.port) / 10) * 10 : 18800;
 $('#links').innerHTML =
     '<small>应用入口</small>' +
         [
-            ['erp', 'ERP 业务平台', 18801],
-            ['oa', 'OA 协同办公', 18802],
-            ['center', '统一权限中心', 18803],
+            ['erp', 'ERP 业务平台', originBase + 1],
+            ['oa', 'OA 协同办公', originBase + 2],
+            ['center', '统一权限中心', originBase + 3],
         ]
             .filter((a) => a[0] !== app)
             .map(([, name, port]) => `<a href="http://localhost:${port}/" target="_blank" rel="noopener">${name}${icon('link')}</a>`)

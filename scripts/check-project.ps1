@@ -8,6 +8,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "检查失败 $Tool $Arguments" }
     }
     Invoke-ProjectCheck node scripts/check-conventions.mjs
+    Invoke-ProjectCheck node scripts/governance-chapters.mjs
     $projects = @('.')
     if (!$projects.Count) { throw '未发现前端项目' }
     foreach ($project in $projects) {

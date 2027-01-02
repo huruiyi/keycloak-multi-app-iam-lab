@@ -40,6 +40,22 @@ interface DocumentMapper {
             String status,
             String actor);
 
+    record Scope(boolean unrestricted, boolean own, List<Integer> orgs) {}
+
+    record Query(
+            int tenant,
+            String subject,
+            String code,
+            Scope access,
+            Scope download,
+            String search,
+            String status,
+            int offset) {}
+
+    List<Documents.Doc> visible(Query query);
+
+    long countVisible(Query query);
+
     List<Documents.Doc> documents(int tenant, String code);
 
     int insert(

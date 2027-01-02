@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory, Position = 0)]
     [ValidateSet('up', 'test', 'down')]
     [string] $Action,
-    [int[]] $Chapters
+    [int[]] $Chapters,
+    [switch] $WaitForStartup
 )
 
 $ErrorActionPreference = 'Stop'
@@ -91,7 +92,7 @@ $definitions = foreach ($file in $files) {
 }
 
 $runChapter = {
-    param($Chapter, $Action)
+    param($Chapter, $Action, $WaitForStartup)
     $name = $Chapter.Name
     if ($Action -ne 'test') {
         $options = @('down')
@@ -111,7 +112,7 @@ $runChapter = {
     $handler.UseProxy = $false
     $client = [System.Net.Http.HttpClient]::new($handler)
     $client.Timeout = [TimeSpan]::FromSeconds(10)
-    $deadline = [DateTime]::UtcNow.AddSeconds(90)
+    $deadline = [DateTime]::UtcNow.AddSeconds(150)
     try {
         foreach ($app in $Chapter.Apps) {
             while ($true) {
@@ -119,7 +120,7 @@ $runChapter = {
                     $response = $client.GetAsync($app.Url).GetAwaiter().GetResult()
                     break
                 } catch {
-                    if ($Action -eq 'test' -or [DateTime]::UtcNow -ge $deadline) {
+                    if (($Action -eq 'test' -and !$WaitForStartup) -or [DateTime]::UtcNow -ge $deadline) {
                         throw "$name $($app.Url) failed to connect. $($_.Exception.Message)"
                     }
                     Start-Sleep -Seconds 2
@@ -143,7 +144,7 @@ $runChapter = {
 
 Write-Host "Docker Compose $Action - $($definitions.Count) independent chapters"
 $jobs = foreach ($chapter in $definitions) {
-    Start-Job -Name $chapter.Name -ScriptBlock $runChapter -ArgumentList $chapter, $Action
+    Start-Job -Name $chapter.Name -ScriptBlock $runChapter -ArgumentList $chapter, $Action, $WaitForStartup.IsPresent
 }
 Receive-Job -Job $jobs -Wait -ErrorAction Continue
 $failed = $jobs | Where-Object State -ne 'Completed'
